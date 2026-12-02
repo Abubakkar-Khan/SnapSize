@@ -24,10 +24,10 @@
    - [1.2 Supported Languages and Runtimes](#12-supported-languages-and-runtimes)
    - [1.3 Out of Scope](#13-out-of-scope)
 2. [2. System Architecture](#2-system-architecture)
-   - [2.1 High-Level Component Diagram (PlantUML)](#21-high-level-component-diagram-plantuml)
+   - [2.1 High-Level Component Diagram](#21-high-level-component-diagram)
    - [2.2 Directory and Module Structure](#22-directory-and-module-structure)
 3. [3. Core Analysis Pipeline & Data Flow](#3-core-analysis-pipeline--data-flow)
-   - [3.1 Analysis Sequence Diagram (PlantUML)](#31-analysis-sequence-diagram-plantuml)
+   - [3.1 Analysis Sequence Diagram](#31-analysis-sequence-diagram)
    - [3.2 AST & Static Analysis Engine](#32-ast--static-analysis-engine)
    - [3.3 Dependency & Lockfile Analyzer](#33-dependency--lockfile-analyzer)
    - [3.4 Memory Inefficiency Heuristic Engine](#34-memory-inefficiency-heuristic-engine)
@@ -36,7 +36,7 @@
    - [4.2 Interface 2: Resource Explorer Sidebar](#42-interface-2-resource-explorer-sidebar)
    - [4.3 Interface 3: Resource Dashboard Webview](#43-interface-3-resource-dashboard-webview)
    - [4.4 Interface 4: Optimization Panel Webview](#44-interface-4-optimization-panel-webview)
-   - [4.5 UI State Synchronization Diagram (PlantUML)](#45-ui-state-synchronization-diagram-plantuml)
+   - [4.5 UI State Synchronization Diagram](#45-ui-state-synchronization-diagram)
 5. [5. Requirements Traceability Matrix](#5-requirements-traceability-matrix)
    - [5.1 Functional Requirements](#51-functional-requirements)
    - [5.2 Non-Functional Requirements](#52-non-functional-requirements)
@@ -87,61 +87,56 @@ SnapSize is structured as a decoupled two-layer architecture:
 1. **Core Analysis Engine:** Platform-agnostic Node.js static analysis, AST parsing, dependency/lockfile inspection, recommendation generation, and Webpack-backed bundle size calculation.
 2. **VS Code Extension Host:** Editor integration layer managing inline decorations, diagnostics, Quick Fix code actions, workspace scanning, reactive state, and Webview/TreeView UI surfaces.
 
-### 2.1 High-Level Component Diagram (PlantUML)
+### 2.1 High-Level Component Diagram
 
-```plantuml
-@startuml
-title SnapSize System Architecture (AST STD-100)
-skinparam componentStyle rectangle
-skinparam shadowing false
+```mermaid
+flowchart TD
+  subgraph Host["VS Code Extension Host"]
+    Ext["Extension Entry (extension.js)"]
+    State["Reactive State Store (state.js)"]
+    Scanner["Workspace Scanner (project-scanner.js)"]
+    Decorator["Inline Decorator (decorator.js)"]
+    Diag["Diagnostics Provider (diagnostics.js)"]
+    CodeAction["Quick Fix Provider (code-actions.js)"]
 
-package "VS Code Extension Host" {
-  [Extension Entry\n(extension.js)] as Ext
-  [Reactive State Store\n(state.js)] as State
-  [Workspace Scanner\n(project-scanner.js)] as Scanner
-  [Inline Decorator\n(decorator.js)] as Decorator
-  [Diagnostics Provider\n(diagnostics.js)] as Diag
-  [Quick Fix Provider\n(code-actions.js)] as CodeAction
+    subgraph UI["User Interfaces"]
+      Explorer["Resource Explorer (TreeDataProvider)"]
+      Dashboard["Resource Dashboard (Webview + SVG Graph)"]
+      OptPanel["Optimization Panel (Webview + Apply Fix)"]
+    end
+  end
 
-  package "User Interfaces" {
-    [Resource Explorer\n(TreeDataProvider)] as Explorer
-    [Resource Dashboard\n(Webview + SVG Graph)] as Dashboard
-    [Optimization Panel\n(Webview + Apply Fix)] as OptPanel
-  }
-}
+  subgraph Core["SnapSize Core Analysis Engine"]
+    Bundler["Bundle Size Calculator (Webpack + MemFS)"]
+    Parser["AST Parser (Babel JS/TS/Vue/Svelte)"]
+    UnusedImp["Unused Import Detector (unused-imports.js)"]
+    MemAnalyzer["Memory Heuristic Analyzer (memory-analyzer.js)"]
+    DepAnalyzer["Dependency & Lockfile Analyzer (dependency-analyzer.js)"]
+    RecEngine["Optimization Engine (recommendations.js)"]
+  end
 
-package "SnapSize Core Analysis Engine" {
-  [Bundle Size Calculator\n(Webpack + MemFS)] as Bundler
-  [AST Parser\n(Babel JS/TS/Vue/Svelte)] as Parser
-  [Unused Import Detector\n(unused-imports.js)] as UnusedImp
-  [Memory Heuristic Analyzer\n(memory-analyzer.js)] as MemAnalyzer
-  [Dependency & Lockfile Analyzer\n(dependency-analyzer.js)] as DepAnalyzer
-  [Optimization Engine\n(recommendations.js)] as RecEngine
-}
+  Ext --> Parser
+  Ext --> Bundler
+  Ext --> UnusedImp
+  Ext --> MemAnalyzer
+  Ext --> State
+  Ext --> Decorator
+  Ext --> Diag
+  Ext --> CodeAction
 
-Ext --> Parser
-Ext --> Bundler
-Ext --> UnusedImp
-Ext --> MemAnalyzer
-Ext --> State
-Ext --> Decorator
-Ext --> Diag
-Ext --> CodeAction
+  Scanner --> Parser
+  Scanner --> UnusedImp
+  Scanner --> MemAnalyzer
+  Scanner --> DepAnalyzer
+  Scanner --> State
 
-Scanner --> Parser
-Scanner --> UnusedImp
-Scanner --> MemAnalyzer
-Scanner --> DepAnalyzer
-Scanner --> State
+  State --> RecEngine
+  State --> Explorer
+  State --> Dashboard
+  State --> OptPanel
 
-State --> RecEngine
-State --> Explorer
-State --> Dashboard
-State --> OptPanel
-
-CodeAction --> OptPanel
-OptPanel --> CodeAction : Apply Safe Fix
-@enduml
+  CodeAction --> OptPanel
+  OptPanel -->|Apply Safe Fix| CodeAction
 ```
 
 ### 2.2 Directory and Module Structure
@@ -185,48 +180,46 @@ SnapSIze/
 
 ## 3. Core Analysis Pipeline & Data Flow
 
-### 3.1 Analysis Sequence Diagram (PlantUML)
+### 3.1 Analysis Sequence Diagram
 
-```plantuml
-@startuml
-title File Edit & Analysis Sequence
-actor Developer
-participant "VS Code Editor" as Editor
-participant "Extension Host" as Ext
-participant "AST Analyzers" as AST
-participant "Webpack Bundler" as Bundler
-participant "State & UI" as UI
+```mermaid
+sequenceDiagram
+  actor Developer
+  participant Editor as VS Code Editor
+  participant Ext as Extension Host
+  participant AST as AST Analyzers
+  participant Bundler as Webpack Bundler
+  participant UI as State & UI
 
-Developer -> Editor : Opens or edits JS/TS file
-Editor -> Ext : onDidChangeTextDocument / onDidChangeActiveTextEditor
-activate Ext
+  Developer->>Editor: Opens or edits JS/TS file
+  Editor->>Ext: onDidChangeTextDocument / onDidChangeActiveTextEditor
+  activate Ext
 
-Ext -> AST : detectUnusedImports(file, text, lang)
-AST --> Ext : unusedImports[]
+  Ext->>AST: detectUnusedImports(file, text, lang)
+  AST-->>Ext: unusedImports[]
 
-Ext -> AST : detectMemoryInefficiencies(file, text, lang)
-AST --> Ext : memoryWarnings[]
+  Ext->>AST: detectMemoryInefficiencies(file, text, lang)
+  AST-->>Ext: memoryWarnings[]
 
-Ext -> UI : Update diagnostics & state (immediate)
+  Ext->>UI: Update diagnostics & state (immediate)
 
-Ext -> Bundler : importCost(file, text, lang, config)
-activate Bundler
-Bundler --> Ext : emit('start', packages)
-Ext -> Editor : Render "Calculating..." decorations
+  Ext->>Bundler: analyzeFilePackages(file, text, lang, config)
+  activate Bundler
+  Bundler-->>Ext: emit('start', packages)
+  Ext->>Editor: Render "Calculating..." decorations
 
-loop Per imported package
-  Bundler --> Ext : emit('calculated', packageInfo)
-  Ext -> Editor : Render inline size (minified / gzip)
-end
+  loop Per imported package
+    Bundler-->>Ext: emit('calculated', packageInfo)
+    Ext->>Editor: Render inline size (minified / gzip)
+  end
 
-Bundler --> Ext : emit('done', packages)
-deactivate Bundler
+  Bundler-->>Ext: emit('done', packages)
+  deactivate Bundler
 
-Ext -> UI : updateFilePackages(file, packages)
-UI -> UI : Recompute optimization recommendations
-UI --> Editor : Refresh Resource Explorer, Dashboard & Diagnostics
-deactivate Ext
-@enduml
+  Ext->>UI: updateFilePackages(file, packages)
+  UI->>UI: Recompute optimization recommendations
+  UI-->>Editor: Refresh Resource Explorer, Dashboard & Diagnostics
+  deactivate Ext
 ```
 
 ### 3.2 AST & Static Analysis Engine
@@ -287,27 +280,20 @@ Opened via `SnapSize: Open Optimization Panel` or from any diagnostic/explorer i
 - **Before-and-After Bundle Size Comparison** (visual bar comparison and percentage reduction)
 - **Apply Safe Fix** button for automated `WorkspaceEdit` refactoring
 
-### 4.5 UI State Synchronization Diagram (PlantUML)
+### 4.5 UI State Synchronization Diagram
 
-```plantuml
-@startuml
-title SnapSize UI & State Synchronization
-state "Idle / Initialized" as Idle
-state "Workspace Scanning" as Scanning
-state "File Analyzing" as Analyzing
-state "UI Synchronized" as Synced
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Scanning : Extension Activated / Rescan Triggered
+  Idle --> Analyzing : Active Editor Changed
 
-[*] --> Idle
-Idle --> Scanning : Extension Activated / Rescan Triggered
-Idle --> Analyzing : Active Editor Changed
+  Scanning --> Synced : package.json & lockfile parsed
+  Analyzing --> Synced : AST + Bundler complete
 
-Scanning --> Synced : package.json & lockfile parsed
-Analyzing --> Synced : AST + Bundler complete
-
-Synced --> Analyzing : Text Document Edited
-Synced --> Scanning : package.json / package-lock.json Edited
-Synced --> Synced : Quick Fix Applied
-@enduml
+  Synced --> Analyzing : Text Document Edited
+  Synced --> Scanning : package.json / package-lock.json Edited
+  Synced --> Synced : Quick Fix Applied
 ```
 
 ---
