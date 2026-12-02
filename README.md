@@ -24,13 +24,16 @@
    - [1.2 Supported Languages and Runtimes](#12-supported-languages-and-runtimes)
    - [1.3 Out of Scope](#13-out-of-scope)
 2. [2. System Architecture](#2-system-architecture)
-   - [2.1 High-Level Component Diagram](#21-high-level-component-diagram)
-   - [2.2 Directory and Module Structure](#22-directory-and-module-structure)
+   - [2.1 System Context Diagram](#21-system-context-diagram)
+   - [2.2 High-Level Component Diagram](#22-high-level-component-diagram)
+   - [2.3 Class Diagram](#23-class-diagram)
+   - [2.4 Directory and Module Structure](#24-directory-and-module-structure)
 3. [3. Core Analysis Pipeline & Data Flow](#3-core-analysis-pipeline--data-flow)
-   - [3.1 Analysis Sequence Diagram](#31-analysis-sequence-diagram)
-   - [3.2 AST & Static Analysis Engine](#32-ast--static-analysis-engine)
-   - [3.3 Dependency & Lockfile Analyzer](#33-dependency--lockfile-analyzer)
-   - [3.4 Memory Inefficiency Heuristic Engine](#34-memory-inefficiency-heuristic-engine)
+   - [3.1 Data Flow Diagram (DFD Level 1)](#31-data-flow-diagram-dfd-level-1)
+   - [3.2 Analysis Sequence Diagram](#32-analysis-sequence-diagram)
+   - [3.3 AST & Static Analysis Engine](#33-ast--static-analysis-engine)
+   - [3.4 Dependency & Lockfile Analyzer](#34-dependency--lockfile-analyzer)
+   - [3.5 Memory Inefficiency Heuristic Engine](#35-memory-inefficiency-heuristic-engine)
 4. [4. User Interfaces](#4-user-interfaces)
    - [4.1 Interface 1: Inline Code Analysis & Quick Fixes](#41-interface-1-inline-code-analysis--quick-fixes)
    - [4.2 Interface 2: Resource Explorer Sidebar](#42-interface-2-resource-explorer-sidebar)
@@ -87,7 +90,18 @@ SnapSize is structured as a decoupled two-layer architecture:
 1. **Core Analysis Engine:** Platform-agnostic Node.js static analysis, AST parsing, dependency/lockfile inspection, recommendation generation, and Webpack-backed bundle size calculation.
 2. **VS Code Extension Host:** Editor integration layer managing inline decorations, diagnostics, Quick Fix code actions, workspace scanning, reactive state, and Webview/TreeView UI surfaces.
 
-### 2.1 High-Level Component Diagram
+### 2.1 System Context Diagram
+
+```mermaid
+flowchart LR
+  Dev["Developer"] -->|"Edits code and triggers commands"| VSCode["Visual Studio Code IDE"]
+  VSCode -->|"Document events and UI rendering"| SnapSize["SnapSize Extension"]
+  SnapSize -->|"Inline sizes, diagnostics, views"| VSCode
+  SnapSize -->|"Reads source files and manifests"| Workspace["Project Workspace Files"]
+  SnapSize -->|"Resolves installed packages"| NodeModules["Local node_modules"]
+```
+
+### 2.2 High-Level Component Diagram
 
 ```mermaid
 flowchart TD
@@ -136,7 +150,52 @@ flowchart TD
   OptPanel -->|"Apply Safe Fix"| CodeAction
 ```
 
-### 2.2 Directory and Module Structure
+### 2.3 Class Diagram
+
+```mermaid
+classDiagram
+  class ResourceExplorerProvider {
+    +refresh() void
+    +getTreeItem(element) TreeItem
+    +getChildren(element) TreeItem[]
+  }
+
+  class SnapSizeTreeItem {
+    +string label
+    +string description
+    +TreeItem[] children
+  }
+
+  class SnapSizeCodeActionProvider {
+    +provideCodeActions(document, range, context) CodeAction[]
+  }
+
+  class StateStore {
+    +Map packagesByFile
+    +Map unusedImportsByFile
+    +Map memoryWarningsByFile
+    +ProjectAnalysis projectAnalysis
+    +Recommendation[] recommendations
+    +getSummary() Summary
+  }
+
+  class Recommendation {
+    +string id
+    +string category
+    +string title
+    +string problem
+    +string whyItMatters
+    +string solution
+    +boolean quickFixAvailable
+  }
+
+  ResourceExplorerProvider --> SnapSizeTreeItem : builds
+  ResourceExplorerProvider --> StateStore : reads
+  SnapSizeCodeActionProvider --> Recommendation : applies fix
+  StateStore "1" *-- "many" Recommendation : contains
+```
+
+### 2.4 Directory and Module Structure
 
 ```text
 SnapSIze/
@@ -177,7 +236,30 @@ SnapSIze/
 
 ## 3. Core Analysis Pipeline & Data Flow
 
-### 3.1 Analysis Sequence Diagram
+### 3.1 Data Flow Diagram (DFD Level 1)
+
+```mermaid
+flowchart LR
+  Dev["Developer"] -->|"Source edits"| P1["1.0 Parse Source and AST"]
+  FS["Workspace Files"] -->|"JS, TS, Vue, Svelte"| P1
+  FS -->|"package.json and lockfile"| P3["3.0 Analyze Dependencies and Lockfile"]
+
+  P1 -->|"Import descriptors"| P2["2.0 Measure Bundle Size"]
+  P1 -->|"Unused imports and memory warnings"| D1[("D1: Reactive State")]
+  P2 -->|"Cached sizes"| D2[("D2: Size Cache")]
+  P2 -->|"Measured KB and gzip"| D1
+  P3 -->|"Unused deps, duplicates, tree"| D1
+
+  D1 -->|"Analyzed data"| P4["4.0 Generate Optimizations"]
+  D3[("D3: Rules Catalog")] -->|"Alternative packages"| P4
+  P4 -->|"Recommendations and comparisons"| D1
+
+  D1 -->|"Summary and diagnostics"| P5["5.0 Render VS Code UI"]
+  P5 -->|"Decorations, Explorer, Webviews"| Dev
+  Dev -->|"Apply Safe Fix"| P4
+```
+
+### 3.2 Analysis Sequence Diagram
 
 ```mermaid
 sequenceDiagram
@@ -205,17 +287,17 @@ sequenceDiagram
   UI-->>Editor: Refresh Explorer, Dashboard, and Diagnostics
 ```
 
-### 3.2 AST & Static Analysis Engine
+### 3.3 AST & Static Analysis Engine
 
 - **Import Extraction:** Parses ES `ImportDeclaration`, CommonJS `require(...)`, and dynamic `import(...)` expressions into normalized package descriptors.
 - **Unused Import Detection:** Traverses `@babel/traverse` scope bindings and augments them with TypeScript type-reference (`TSTypeReference`, `TSTypeQuery`, `TSExpressionWithTypeArguments`) and JSX (`JSXOpeningElement`) tracking so type-only imports and classic `React` JSX references are not falsely flagged.
 
-### 3.3 Dependency & Lockfile Analyzer
+### 3.4 Dependency & Lockfile Analyzer
 
 - **`package.json` Analysis:** Normalizes all project-wide import specifiers (e.g., `lodash/debounce` → `lodash`, `@scope/pkg/sub` → `@scope/pkg`) and compares them against `dependencies` to flag unused declared packages.
 - **`package-lock.json` Analysis:** Supports `lockfileVersion` 1 (`dependencies` tree) and `lockfileVersion` 2/3 (`packages` map). Identifies packages installed with multiple distinct versions and builds a directed graph (`nodes`, `edges`) for the interactive dependency visualization.
 
-### 3.4 Memory Inefficiency Heuristic Engine
+### 3.5 Memory Inefficiency Heuristic Engine
 
 Detects four static anti-patterns with line/column precision:
 
