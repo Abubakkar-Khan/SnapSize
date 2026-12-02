@@ -92,27 +92,24 @@ SnapSize is structured as a decoupled two-layer architecture:
 ```mermaid
 flowchart TD
   subgraph Host["VS Code Extension Host"]
-    Ext["Extension Entry (extension.js)"]
-    State["Reactive State Store (state.js)"]
-    Scanner["Workspace Scanner (project-scanner.js)"]
-    Decorator["Inline Decorator (decorator.js)"]
-    Diag["Diagnostics Provider (diagnostics.js)"]
-    CodeAction["Quick Fix Provider (code-actions.js)"]
-
-    subgraph UI["User Interfaces"]
-      Explorer["Resource Explorer (TreeDataProvider)"]
-      Dashboard["Resource Dashboard (Webview + SVG Graph)"]
-      OptPanel["Optimization Panel (Webview + Apply Fix)"]
-    end
+    Ext["Extension Entry"]
+    State["Reactive State Store"]
+    Scanner["Workspace Scanner"]
+    Decorator["Inline Decorator"]
+    Diag["Diagnostics Provider"]
+    CodeAction["Quick Fix Provider"]
+    Explorer["Resource Explorer"]
+    Dashboard["Resource Dashboard"]
+    OptPanel["Optimization Panel"]
   end
 
   subgraph Core["SnapSize Core Analysis Engine"]
-    Bundler["Bundle Size Calculator (Webpack + MemFS)"]
-    Parser["AST Parser (Babel JS/TS/Vue/Svelte)"]
-    UnusedImp["Unused Import Detector (unused-imports.js)"]
-    MemAnalyzer["Memory Heuristic Analyzer (memory-analyzer.js)"]
-    DepAnalyzer["Dependency & Lockfile Analyzer (dependency-analyzer.js)"]
-    RecEngine["Optimization Engine (recommendations.js)"]
+    Bundler["Bundle Size Calculator"]
+    Parser["AST Parser"]
+    UnusedImp["Unused Import Detector"]
+    MemAnalyzer["Memory Heuristic Analyzer"]
+    DepAnalyzer["Dependency and Lockfile Analyzer"]
+    RecEngine["Optimization Engine"]
   end
 
   Ext --> Parser
@@ -136,7 +133,7 @@ flowchart TD
   State --> OptPanel
 
   CodeAction --> OptPanel
-  OptPanel -->|Apply Safe Fix| CodeAction
+  OptPanel -->|"Apply Safe Fix"| CodeAction
 ```
 
 ### 2.2 Directory and Module Structure
@@ -184,42 +181,28 @@ SnapSIze/
 
 ```mermaid
 sequenceDiagram
-  actor Developer
+  participant Developer
   participant Editor as VS Code Editor
   participant Ext as Extension Host
   participant AST as AST Analyzers
   participant Bundler as Webpack Bundler
-  participant UI as State & UI
+  participant UI as State and UI
 
-  Developer->>Editor: Opens or edits JS/TS file
-  Editor->>Ext: onDidChangeTextDocument / onDidChangeActiveTextEditor
-  activate Ext
-
-  Ext->>AST: detectUnusedImports(file, text, lang)
-  AST-->>Ext: unusedImports[]
-
-  Ext->>AST: detectMemoryInefficiencies(file, text, lang)
-  AST-->>Ext: memoryWarnings[]
-
-  Ext->>UI: Update diagnostics & state (immediate)
-
-  Ext->>Bundler: analyzeFilePackages(file, text, lang, config)
-  activate Bundler
-  Bundler-->>Ext: emit('start', packages)
-  Ext->>Editor: Render "Calculating..." decorations
-
-  loop Per imported package
-    Bundler-->>Ext: emit('calculated', packageInfo)
-    Ext->>Editor: Render inline size (minified / gzip)
-  end
-
-  Bundler-->>Ext: emit('done', packages)
-  deactivate Bundler
-
-  Ext->>UI: updateFilePackages(file, packages)
-  UI->>UI: Recompute optimization recommendations
-  UI-->>Editor: Refresh Resource Explorer, Dashboard & Diagnostics
-  deactivate Ext
+  Developer->>Editor: Opens or edits JS or TS file
+  Editor->>Ext: Document change event
+  Ext->>AST: Run unused import analysis
+  AST-->>Ext: Unused import list
+  Ext->>AST: Run memory heuristic analysis
+  AST-->>Ext: Memory warning list
+  Ext->>UI: Update diagnostics and state
+  Ext->>Bundler: Calculate package bundle sizes
+  Bundler-->>Ext: Start event
+  Ext->>Editor: Render calculating decorations
+  Bundler-->>Ext: Calculated package sizes
+  Ext->>Editor: Render inline minified and gzip sizes
+  Bundler-->>Ext: Done event
+  Ext->>UI: Update file packages and recommendations
+  UI-->>Editor: Refresh Explorer, Dashboard, and Diagnostics
 ```
 
 ### 3.2 AST & Static Analysis Engine
@@ -285,14 +268,12 @@ Opened via `SnapSize: Open Optimization Panel` or from any diagnostic/explorer i
 ```mermaid
 stateDiagram-v2
   [*] --> Idle
-  Idle --> Scanning : Extension Activated / Rescan Triggered
+  Idle --> Scanning : Extension Activated or Rescan Triggered
   Idle --> Analyzing : Active Editor Changed
-
-  Scanning --> Synced : package.json & lockfile parsed
-  Analyzing --> Synced : AST + Bundler complete
-
-  Synced --> Analyzing : Text Document Edited
-  Synced --> Scanning : package.json / package-lock.json Edited
+  Scanning --> Synced : Manifest and Lockfile Parsed
+  Analyzing --> Synced : AST and Bundler Complete
+  Synced --> Analyzing : Source Document Edited
+  Synced --> Scanning : Manifest or Lockfile Edited
   Synced --> Synced : Quick Fix Applied
 ```
 
