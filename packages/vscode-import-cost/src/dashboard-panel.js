@@ -322,7 +322,7 @@ function buildDashboardHtml(webview, summary) {
   </div>
 
   <div class="disclaimer">
-    <strong>Measurement Note:</strong> Bundle sizes shown for imported packages are <em>measured</em> using Import Cost's Webpack bundler. Potential savings and memory inefficiency warnings are <em>static estimates/heuristics</em>, not exact runtime memory measurements.
+    <strong>Measurement Note:</strong> Bundle sizes shown for imported packages are <em>measured</em> using SnapSize's Webpack bundler. Potential savings and memory inefficiency warnings are <em>static estimates/heuristics</em>, not exact runtime memory measurements.
   </div>
 
   <script nonce="${nonce}">

@@ -36,7 +36,7 @@ function calculated(fileName, packageInfo) {
 }
 
 function getDecorationMessage(packageInfo) {
-  const configuration = workspace.getConfiguration('importCost');
+  const configuration = workspace.getConfiguration('snapsize');
   const text = s => ({
     after: {
       contentText: s,
@@ -45,23 +45,23 @@ function getDecorationMessage(packageInfo) {
     },
   });
   if (!packageInfo) {
-    return text('Calculating...');
+    return text('⚡ Analyzing...');
   }
   const size = fileSize(packageInfo.size, { unix: true });
   const gzip = fileSize(packageInfo.gzip, { unix: true });
   if (configuration.bundleSizeDecoration === 'minified') {
-    return text(`${size}`);
+    return text(`⚡ ${size}`);
   } else if (configuration.bundleSizeDecoration === 'gzipped') {
-    return text(`${gzip}`);
+    return text(`⚡ ${gzip}`);
   } else if (configuration.bundleSizeDecoration === 'compressed') {
-    return text(`${gzip}`);
+    return text(`⚡ ${gzip}`);
   } else {
-    return text(`${size} (gzipped: ${gzip})`);
+    return text(`⚡ ${size} (gzip: ${gzip})`);
   }
 }
 
 function getDecorationColor(packageInfo) {
-  const configuration = workspace.getConfiguration('importCost');
+  const configuration = workspace.getConfiguration('snapsize');
   const color = (old, dark, light) => ({
     dark: { after: { color: old || dark } },
     light: { after: { color: old || light } },
@@ -114,7 +114,7 @@ function flushDecorationsDebounced(fileName) {
 function flushDecorations(fileName) {
   let arr = {};
   const { showCalculatingDecoration } =
-    workspace.getConfiguration('importCost');
+    workspace.getConfiguration('snapsize');
   Object.entries(decorations[fileName]).forEach(([line, packageInfo]) => {
     if (packageInfo.size === undefined && showCalculatingDecoration) {
       arr[line] = decoration(line, undefined);

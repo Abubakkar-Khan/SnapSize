@@ -12,11 +12,11 @@ function whenDone(emitter, pkg) {
   });
 }
 
-async function importCost(content, language = 'javascript') {
+async function analyzeDocument(content, language = 'javascript') {
   const doc = await workspace.openTextDocument({ content, language });
   await window.showTextDocument(doc);
-  await extensions.getExtension('wix.vscode-import-cost').activate();
-  return extensions.getExtension('wix.vscode-import-cost').exports.logger;
+  await extensions.getExtension('snapsize-team.snapsize').activate();
+  return extensions.getExtension('snapsize-team.snapsize').exports.logger;
 }
 
 async function verify(
@@ -27,12 +27,12 @@ async function verify(
   gzipLowBound = 0.01,
   gzipHighBound = 0.8,
 ) {
-  const { size, gzip } = await whenDone(await importCost(fixture), pkg);
+  const { size, gzip } = await whenDone(await analyzeDocument(fixture), pkg);
   expect(size).to.be.within(minSize, maxSize);
   expect(gzip).to.be.within(size * gzipLowBound, size * gzipHighBound);
 }
 
-describe('Import Cost VSCode Extension', () => {
+describe('SnapSize VSCode Extension', () => {
   it('Should report module bundle size', () =>
     verify('const fileSize = require("filesize");\n', 'filesize', 2000, 3000));
 });

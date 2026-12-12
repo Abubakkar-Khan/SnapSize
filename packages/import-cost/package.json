@@ -9,10 +9,6 @@
   "scripts": {
     "test": "mocha -t 4000 test/mocha-setup.js test/**/*.spec.js"
   },
-  "repository": {
-    "type": "git",
-    "url": "git@github.com:wix/import-cost.git"
-  },
   "devDependencies": {
     "chai": "^4.2.0",
     "chai-as-promised": "^7.1.1",

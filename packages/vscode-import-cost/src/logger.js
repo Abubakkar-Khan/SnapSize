@@ -3,8 +3,8 @@ const { EventEmitter } = require('events');
 
 class Logger {
   log(text) {
-    if (workspace.getConfiguration('importCost').debug && !this.channel) {
-      this.channel = window.createOutputChannel('ImportCost');
+    if (workspace.getConfiguration('snapsize').debug && !this.channel) {
+      this.channel = window.createOutputChannel('SnapSize');
     }
     this.channel?.appendLine(text);
     this.emitter = this.emitter || new EventEmitter();

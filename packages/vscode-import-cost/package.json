@@ -1,10 +1,10 @@
 {
-  "name": "vscode-import-cost",
-  "displayName": "SnapSize (Import Cost & Resource Analyzer)",
+  "name": "snapsize",
+  "displayName": "SnapSize",
   "description": "Snap Away the Code Bloat — inline import sizes, unused/duplicate dependency detection, memory warnings, and optimization dashboard",
   "license": "MIT",
-  "version": "3.3.0",
-  "publisher": "wix",
+  "version": "1.0.1",
+  "publisher": "snapsize-team",
   "main": "./dist/extension.electron.js",
   "browser": "./dist/extension.browser.js",
   "engines": {
@@ -22,18 +22,18 @@
     "onLanguage:svelte"
   ],
   "keywords": [
-    "import",
-    "require",
-    "size",
-    "weight",
-    "webpack"
+    "snapsize",
+    "bundle-size",
+    "static-analysis",
+    "optimization",
+    "dependencies"
   ],
   "contributes": {
     "configuration": {
       "type": "object",
-      "title": "Import Cost configuration",
+      "title": "SnapSize configuration",
       "properties": {
-        "importCost.bundleSizeColoring": {
+        "snapsize.bundleSizeColoring": {
           "type": "string",
           "default": "minified",
           "enum": [
@@ -42,52 +42,52 @@
           ],
           "description": "Which bundle size to use for selecting the color"
         },
-        "importCost.smallPackageSize": {
+        "snapsize.smallPackageSize": {
           "type": "number",
           "default": 50,
           "description": "Upper size limit, in KB, that will count a package as a small package"
         },
-        "importCost.mediumPackageSize": {
+        "snapsize.mediumPackageSize": {
           "type": "number",
           "default": 100,
           "description": "Upper size limit, in KB, that will count a package as a medium package"
         },
-        "importCost.smallPackageDarkColor": {
+        "snapsize.smallPackageDarkColor": {
           "type": "string",
-          "default": "#7cc36e",
+          "default": "#34D399",
           "description": "Decoration color for small packages in dark theme"
         },
-        "importCost.mediumPackageDarkColor": {
+        "snapsize.mediumPackageDarkColor": {
           "type": "string",
-          "default": "#7cc36e",
+          "default": "#FBBF24",
           "description": "Decoration color for medium packages in dark theme"
         },
-        "importCost.largePackageDarkColor": {
+        "snapsize.largePackageDarkColor": {
           "type": "string",
-          "default": "#d44e40",
+          "default": "#F87171",
           "description": "Decoration color for large packages in dark theme"
         },
-        "importCost.smallPackageLightColor": {
+        "snapsize.smallPackageLightColor": {
           "type": "string",
-          "default": "#7cc36e",
+          "default": "#059669",
           "description": "Decoration color for small packages in light theme"
         },
-        "importCost.mediumPackageLightColor": {
+        "snapsize.mediumPackageLightColor": {
           "type": "string",
-          "default": "#7cc36e",
+          "default": "#D97706",
           "description": "Decoration color for medium packages in light theme"
         },
-        "importCost.largePackageLightColor": {
+        "snapsize.largePackageLightColor": {
           "type": "string",
-          "default": "#d44e40",
+          "default": "#DC2626",
           "description": "Decoration color for large packages in light theme"
         },
-        "importCost.margin": {
+        "snapsize.margin": {
           "type": "number",
           "default": 1,
           "description": "Decoration margin from end of line"
         },
-        "importCost.fontStyle": {
+        "snapsize.fontStyle": {
           "type": "string",
           "default": "normal",
           "enum": [
@@ -97,35 +97,35 @@
           ],
           "description": "Decoration font style"
         },
-        "importCost.typescriptExtensions": {
+        "snapsize.typescriptExtensions": {
           "type": "array",
           "default": [
             "\\.tsx?$"
           ],
           "description": "File extensions to be parsed by the Typescript parser"
         },
-        "importCost.javascriptExtensions": {
+        "snapsize.javascriptExtensions": {
           "type": "array",
           "default": [
             "\\.jsx?$"
           ],
           "description": "File extensions to be parsed by the Javascript parser"
         },
-        "importCost.vueExtensions": {
+        "snapsize.vueExtensions": {
           "type": "array",
           "default": [
             "\\.vue$"
           ],
           "description": "File extensions to be parsed by the Vue parser"
         },
-        "importCost.svelteExtensions": {
+        "snapsize.svelteExtensions": {
           "type": "array",
           "default": [
             "\\.svelte$"
           ],
           "description": "File extensions to be parsed by the Svelte parser"
         },
-        "importCost.bundleSizeDecoration": {
+        "snapsize.bundleSizeDecoration": {
           "type": "string",
           "default": "both",
           "enum": [
@@ -135,17 +135,17 @@
           ],
           "description": "Which bundle size to display"
         },
-        "importCost.showCalculatingDecoration": {
+        "snapsize.showCalculatingDecoration": {
           "type": "boolean",
           "default": true,
-          "description": "Display the 'calculating' decoration when starting to calculate the size"
+          "description": "Display the 'Analyzing...' decoration when starting to calculate the size"
         },
-        "importCost.debug": {
+        "snapsize.debug": {
           "type": "boolean",
           "default": false,
           "description": "Enable debug logging"
         },
-        "importCost.timeout": {
+        "snapsize.timeout": {
           "type": "number",
           "default": 20000,
           "description": "Size calculation timeout in milliseconds"
@@ -154,8 +154,8 @@
     },
     "commands": [
       {
-        "command": "importCost.toggle",
-        "title": "Toggle import cost"
+        "command": "snapsize.toggle",
+        "title": "SnapSize: Toggle Inline Analysis"
       },
       {
         "command": "snapsize.openDashboard",
@@ -178,7 +178,7 @@
         {
           "id": "snapsize",
           "title": "SnapSize",
-          "icon": "images/import-cost-logo.png"
+          "icon": "images/snapsize-activity.svg"
         }
       ]
     },
@@ -247,14 +247,9 @@
     "webpack": "5.70.0",
     "webpack-cli": "^4.9.2"
   },
-  "icon": "images/import-cost-logo.png",
+  "icon": "images/snapsize-logo.png",
   "galleryBanner": {
-    "color": "#1C78C0",
+    "color": "#0F172A",
     "theme": "dark"
-  },
-  "homepage": "https://github.com/wix/import-cost/blob/master/packages/vscode-import-cost/README.md",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/wix/import-cost.git"
   }
 }

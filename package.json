@@ -1,5 +1,5 @@
 {
-  "name": "import-cost-monorepo",
+  "name": "snapsize-monorepo",
   "private": true,
   "scripts": {
     "prepare": "husky install",

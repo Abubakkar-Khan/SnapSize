@@ -1,26 +1,28 @@
-# Import Cost VSCode Extension ![Build Status](https://github.com/wix/import-cost/workflows/build/badge.svg)
-[![](https://vsmarketplacebadge.apphb.com/version/wix.vscode-import-cost.svg)](https://marketplace.visualstudio.com/items?itemName=wix.vscode-import-cost) [![](https://vsmarketplacebadge.apphb.com/installs/wix.vscode-import-cost.svg)](https://marketplace.visualstudio.com/items?itemName=wix.vscode-import-cost)
+# SnapSize — Snap Away the Code Bloat
 
-This extension will display inline in the editor the size of the imported package.
-The extension utilizes webpack in order to detect the imported size.
+**SnapSize** is an intelligent static code analysis, bundle-cost measurement, and resource-optimization extension for Visual Studio Code.
 
-![Example Image](https://citw.dev/_next/image?url=%2Fposts%2Fimport-cost%2F1quov3TFpgG2ur7myCLGtsA.gif&w=1080&q=75)
+## Key Features
 
-## Features
-Calculates the size of imports and requires.
-Currently supports:
+- **Inline Package Size Analysis:** Displays `⚡ <size> (gzip: <gzip>)` beside `import` and `require` statements in JavaScript, TypeScript, Vue, and Svelte files.
+- **Unused Import & Dependency Detection:** Flags unused ES/CommonJS imports in source files and unused dependencies in `package.json`.
+- **Duplicate Dependency Detection:** Scans `package-lock.json` to uncover multiple installed versions of the same package.
+- **Static Memory Pattern Warnings:** Detects potentially wasteful patterns such as array/object allocations inside loops, `O(n²)` spreads in `.reduce()`, and repeated array copies.
+- **Resource Explorer Sidebar:** Dedicated Activity Bar view listing analyzed packages, unused imports, unused/duplicate dependencies, memory warnings, and optimization opportunities.
+- **Resource Dashboard:** Interactive project-wide report with KPI cards, package size distribution chart, and an interactive SVG dependency tree.
+- **Optimization Panel & Safe Quick Fixes:** Explains why each issue matters, compares before-and-after bundle sizes, and applies safe automatic fixes.
 
-- Default importing: `import Func from 'utils';`
-- Entire content importing: `import * as Utils from 'utils';`
-- Selective importing: `import {Func} from 'utils';`
-- Selective importing with alias: `import {orig as alias} from 'utils';`
-- Submodule importing: `import Func from 'utils/Func';`
-- Require: `const Func = require('utils').Func;`
-- Supports both `Javascript` and `Typescript`
+## How to Use
 
-## Why & How
-We detail the why and how in this blog post:
-https://medium.com/@yairhaimo/keep-your-bundle-size-under-control-with-import-cost-vscode-extension-5d476b3c5a76
+1. **Open a JS/TS Project:** Open any workspace containing a `package.json` and `node_modules`.
+2. **View Inline Sizes & Diagnostics:** Open any `.js`, `.jsx`, `.ts`, `.tsx`, `.vue`, or `.svelte` file to see inline package sizes, unused-import warnings, and memory pattern hints. Press **`Ctrl+.`** on any highlighted line to apply a Quick Fix.
+3. **Explore the Sidebar:** Click the **SnapSize** icon in the left **Activity Bar** to browse Analyzed Packages, Unused Imports, Unused Dependencies, Duplicate Dependencies, Memory Warnings, and Optimization Opportunities.
+4. **Open the Dashboard or Optimization Panel:** Press **`Ctrl+Shift+P`** and run:
+   - `SnapSize: Open Resource Dashboard`
+   - `SnapSize: Open Optimization Panel`
+   - `SnapSize: Rescan Project`
+   - `SnapSize: Toggle Inline Analysis`
 
-## Known Issues
-- Importing two libraries with a common dependency will show the size of both libraries isolated from each other, even if the common library needs to be imported only once.
+## Configuration
+
+All settings are under `snapsize.*` in VS Code Settings (`smallPackageSize`, `mediumPackageSize`, `bundleSizeDecoration`, `bundleSizeColoring`, `timeout`, `debug`).

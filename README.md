@@ -50,7 +50,13 @@
    - [7.1 Prerequisites](#71-prerequisites)
    - [7.2 Setup and Build](#72-setup-and-build)
    - [7.3 Running Tests](#73-running-tests)
-8. [8. Commands and Configuration Reference](#8-commands-and-configuration-reference)
+8. [8. User Guide: How to Use SnapSize](#8-user-guide-how-to-use-snapsize)
+   - [8.1 Installing and Launching](#81-installing-and-launching)
+   - [8.2 Inline Analysis and Quick Fixes](#82-inline-analysis-and-quick-fixes)
+   - [8.3 Resource Explorer Sidebar](#83-resource-explorer-sidebar)
+   - [8.4 Resource Dashboard and Dependency Graph](#84-resource-dashboard-and-dependency-graph)
+   - [8.5 Optimization Panel and Safe Fixes](#85-optimization-panel-and-safe-fixes)
+9. [9. Commands and Configuration Reference](#9-commands-and-configuration-reference)
 
 ---
 
@@ -424,10 +430,10 @@ stateDiagram-v2
 npm install
 
 # 2. Build the VS Code extension bundles (Electron & Browser)
-npm run pretest --workspace=vscode-import-cost
+npm run pretest --workspace=snapsize
 
 # 3. Package installable .vsix extension (optional)
-npm run build --workspace=vscode-import-cost
+npm run build --workspace=snapsize
 ```
 
 ### 7.3 Running Tests
@@ -441,7 +447,59 @@ To launch and debug the extension interactively in Visual Studio Code, open the 
 
 ---
 
-## 8. Commands and Configuration Reference
+## 8. User Guide: How to Use SnapSize
+
+### 8.1 Installing and Launching
+
+1. **Install from `.vsix`:**
+   ```bash
+   code --install-extension packages/vscode-import-cost/snapsize-1.0.0.vsix --force
+   ```
+   Or in VS Code: open **Extensions (`Ctrl+Shift+X`)** → click **`...`** → **Install from VSIX...** → select `snapsize-1.0.0.vsix`.
+2. **Or Run in Development Mode:** Open `packages/vscode-import-cost` in VS Code and press **`F5`** (select **Run Extension in Electron**).
+3. Open any JavaScript or TypeScript project that has a `package.json` and `node_modules` installed.
+
+### 8.2 Inline Analysis and Quick Fixes
+
+1. Open any `.js`, `.jsx`, `.ts`, `.tsx`, `.vue`, or `.svelte` file.
+2. **Inline Sizes:** SnapSize automatically displays `⚡ <minified> (gzip: <gzip>)` at the end of each `import` / `require` line, color-coded by size threshold:
+   - **Green** (`< 50 KB`), **Amber** (`50–100 KB`), **Coral Red** (`> 100 KB`).
+3. **Diagnostics & Quick Fixes:**
+   - **Unused Imports** are underlined/dimmed. Place your cursor on the import and press **`Ctrl+.`** (or click the lightbulb) → **SnapSize: Remove unused '...'**.
+   - **Full `lodash` Named Imports** (e.g. `import { debounce } from 'lodash'`) offer **`Ctrl+.`** → **SnapSize: Convert to cherry-picked lodash/<fn> imports**.
+   - **Memory Warnings** highlight loops or `.reduce()` spreads with static optimization advice.
+
+### 8.3 Resource Explorer Sidebar
+
+1. Click the **SnapSize** lightning-cube icon in the left **Activity Bar**.
+2. Expand the sections to inspect your project:
+   - **Project Summary:** Total analyzed size, package count, estimated savings, and quick-launch buttons.
+   - **Analyzed Packages:** All measured imports sorted by size (click any item to jump to its `import` line).
+   - **Unused Imports / Memory Warnings:** Click any item to jump directly to the file and line.
+   - **Unused Dependencies:** Packages listed in `package.json` that are never imported in source files.
+   - **Duplicate Dependencies:** Packages with multiple resolved versions in `package-lock.json` (expand to see each version and install path).
+   - **Optimization Opportunities:** Click any item to open it in the Optimization Panel.
+3. Use the toolbar icons at the top of the Resource Explorer to **Open Dashboard**, **Open Optimization Panel**, or **Rescan Project**.
+
+### 8.4 Resource Dashboard and Dependency Graph
+
+1. Press **`Ctrl+Shift+P`** and run **`SnapSize: Open Resource Dashboard`** (or click the graph icon in the Resource Explorer).
+2. Review the **KPI Cards**, **Largest Imported Packages** bar chart, and **Duplicate Dependencies** list.
+3. In the **Interactive Dependency Tree**, click any node (root, direct, or transitive) to inspect its exact version and outgoing dependencies.
+4. Click **Inspect** on any row in the **Optimization Opportunities** table to jump to its details.
+
+### 8.5 Optimization Panel and Safe Fixes
+
+1. Press **`Ctrl+Shift+P`** and run **`SnapSize: Open Optimization Panel`** (or click **Inspect** from the Dashboard / Explorer / Quick Fix menu).
+2. Each card displays:
+   - **Problem Description** and **Why It Matters**
+   - **Suggested Solution** with **Before / After** code examples
+   - **Before vs. After Bundle Size Comparison** (measured before vs. estimated after)
+3. Where a safe automated refactor is supported, click **Apply Safe Fix** to update your code immediately and rescan the project.
+
+---
+
+## 9. Commands and Configuration Reference
 
 ### Commands
 
@@ -450,15 +508,15 @@ To launch and debug the extension interactively in Visual Studio Code, open the 
 | `snapsize.openDashboard` | `SnapSize: Open Resource Dashboard` | Opens the project-wide Resource Dashboard Webview. |
 | `snapsize.openOptimizationPanel` | `SnapSize: Open Optimization Panel` | Opens the Optimization Panel with before/after comparisons and Quick Fixes. |
 | `snapsize.rescanProject` | `SnapSize: Rescan Project` | Re-scans `package.json`, `package-lock.json`, and workspace source files. |
-| `importCost.toggle` | `Toggle import cost` | Enables or disables inline package size decorations. |
+| `snapsize.toggle` | `SnapSize: Toggle Inline Analysis` | Enables or disables inline package size decorations. |
 
 ### Configuration Settings
 
 | Setting | Default | Description |
 |---|---|---|
-| `importCost.bundleSizeDecoration` | `"both"` | Display `"both"`, `"minified"`, or `"compressed"` inline sizes. |
-| `importCost.bundleSizeColoring` | `"minified"` | Metric used to select small/medium/large threshold colors. |
-| `importCost.smallPackageSize` | `50` | Upper limit (KB) for small package highlighting. |
-| `importCost.mediumPackageSize` | `100` | Upper limit (KB) for medium package highlighting. |
-| `importCost.timeout` | `20000` | Maximum bundle calculation timeout (ms). |
-| `importCost.debug` | `false` | Enables verbose diagnostic logging in the Output channel. |
+| `snapsize.bundleSizeDecoration` | `"both"` | Display `"both"`, `"minified"`, or `"compressed"` inline sizes. |
+| `snapsize.bundleSizeColoring` | `"minified"` | Metric used to select small/medium/large threshold colors. |
+| `snapsize.smallPackageSize` | `50` | Upper limit (KB) for small package highlighting. |
+| `snapsize.mediumPackageSize` | `100` | Upper limit (KB) for medium package highlighting. |
+| `snapsize.timeout` | `20000` | Maximum bundle calculation timeout (ms). |
+| `snapsize.debug` | `false` | Enables verbose diagnostic logging in the Output channel. |

@@ -53,7 +53,7 @@ function activate(context) {
         ],
         new SnapSizeCodeActionProvider(),
       ),
-      commands.registerCommand('importCost.toggle', () => {
+      commands.registerCommand('snapsize.toggle', () => {
         isActive = !isActive;
         if (isActive) {
           processActiveFile(window.activeTextEditor?.document);
@@ -106,7 +106,7 @@ async function processActiveFile(document) {
     const { fileName } = document;
     emitters[fileName]?.removeAllListeners();
 
-    const { timeout } = workspace.getConfiguration('importCost');
+    const { timeout } = workspace.getConfiguration('snapsize');
     const config = { concurrent: false, maxCallTime: timeout };
     const text = document.getText();
 
@@ -139,7 +139,7 @@ function language({ fileName, languageId }) {
   if (languageId === 'Log') {
     return;
   }
-  const configuration = workspace.getConfiguration('importCost');
+  const configuration = workspace.getConfiguration('snapsize');
   const typescriptRegex = new RegExp(
     configuration.typescriptExtensions.join('|'),
   );
