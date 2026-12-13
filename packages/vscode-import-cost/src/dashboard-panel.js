@@ -91,9 +91,15 @@ function buildDashboardHtml(webview, summary) {
           )
           .join('');
 
-  // Cap dependency tree nodes for crisp SVG rendering
+  // Prioritize root + direct dependencies first, then transitive dependencies up to 60 nodes
   const treeData = projectAnalysis.dependencyTree || { nodes: [], edges: [] };
-  const cappedNodes = treeData.nodes.slice(0, 50);
+  const rootNodes = treeData.nodes.filter(n => n.isRoot);
+  const directNodes = treeData.nodes.filter(n => !n.isRoot && n.isDirect);
+  const transitiveNodes = treeData.nodes.filter(n => !n.isRoot && !n.isDirect);
+  const cappedNodes = [...rootNodes, ...directNodes, ...transitiveNodes].slice(
+    0,
+    60,
+  );
   const nodeIdSet = new Set(cappedNodes.map(n => n.id));
   const cappedEdges = treeData.edges.filter(
     e => nodeIdSet.has(e.from) && nodeIdSet.has(e.to),

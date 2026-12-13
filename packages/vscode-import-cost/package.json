@@ -3,7 +3,7 @@
   "displayName": "SnapSize",
   "description": "Snap Away the Code Bloat — inline import sizes, unused/duplicate dependency detection, memory warnings, and optimization dashboard",
   "license": "MIT",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publisher": "snapsize-team",
   "main": "./dist/extension.electron.js",
   "browser": "./dist/extension.browser.js",
