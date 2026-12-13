@@ -228,19 +228,71 @@ function buildDashboardHtml(webview, summary) {
       border-bottom: 1px solid var(--border);
       font-size: 12px;
     }
-    #dep-graph-wrap {
-      width: 100%;
-      height: 320px;
+    #dep-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .dep-controls {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .dep-controls input {
+      background: var(--bg);
+      color: var(--fg);
       border: 1px solid var(--border);
       border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 12px;
+      width: 170px;
+    }
+    .dep-legend {
+      display: flex;
+      gap: 12px;
+      font-size: 11px;
+      color: var(--muted);
+      align-items: center;
+    }
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 4px;
+    }
+    #dep-graph-wrap {
+      width: 100%;
+      height: 440px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
       overflow: hidden;
       position: relative;
-      background: rgba(0,0,0,0.1);
+      background: radial-gradient(circle at center, rgba(56,189,248,0.06), rgba(0,0,0,0.18));
+      cursor: grab;
+      user-select: none;
     }
+    #dep-graph-wrap:active { cursor: grabbing; }
     #dep-node-info {
-      margin-top: 8px;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: rgba(0,0,0,0.12);
       font-size: 12px;
-      color: var(--muted);
+    }
+    .node-card-title { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+    .node-card-meta { color: var(--muted); font-size: 11px; margin-bottom: 6px; }
+    .node-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .chip {
+      background: rgba(55,148,255,0.16);
+      border: 1px solid rgba(55,148,255,0.3);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 11px;
     }
     .disclaimer {
       font-size: 11px;
@@ -308,11 +360,27 @@ function buildDashboardHtml(webview, summary) {
   </div>
 
   <div class="panel">
-    <h2>Interactive Dependency Tree <span class="muted">(click a node to inspect)</span></h2>
-    <div id="dep-graph-wrap">
-      <svg id="dep-graph" width="100%" height="100%" viewBox="0 0 800 320"></svg>
+    <h2>Interactive Dependency Tree <span class="muted">(drag to pan, scroll to zoom, click any node to inspect)</span></h2>
+    <div id="dep-toolbar">
+      <div class="dep-controls">
+        <input id="dep-search" type="text" placeholder="Filter package..." />
+        <button class="btn-sm" id="btn-toggle-trans">Hide Transitives</button>
+        <button class="btn-sm" id="btn-zoom-in">+</button>
+        <button class="btn-sm" id="btn-zoom-out">-</button>
+        <button class="btn-sm" id="btn-zoom-reset">Reset</button>
+      </div>
+      <div class="dep-legend">
+        <span><span class="dot" style="background:#38bdf8"></span>Root</span>
+        <span><span class="dot" style="background:#34d399"></span>Direct</span>
+        <span><span class="dot" style="background:#fbbf24"></span>Transitive</span>
+      </div>
     </div>
-    <div id="dep-node-info">Showing ${cappedNodes.length} of ${treeData.nodes.length} resolved packages.</div>
+    <div id="dep-graph-wrap">
+      <svg id="dep-graph" width="100%" height="100%" viewBox="0 0 900 440">
+        <g id="dep-viewport"></g>
+      </svg>
+    </div>
+    <div id="dep-node-info">Showing ${cappedNodes.length} of ${treeData.nodes.length} resolved packages. Click any node to inspect its dependencies.</div>
   </div>
 
   <div class="panel">
@@ -345,75 +413,220 @@ function buildDashboardHtml(webview, summary) {
       });
     });
 
-    // Render layered SVG dependency tree
+    // Render interactive radial SVG dependency graph with pan, zoom, filter & highlight
     const tree = ${serializedTree};
     const svg = document.getElementById('dep-graph');
+    const viewport = document.getElementById('dep-viewport');
+    const wrap = document.getElementById('dep-graph-wrap');
     const infoEl = document.getElementById('dep-node-info');
-    if (tree.nodes.length > 0) {
-      const root = tree.nodes.find(n => n.isRoot) || tree.nodes[0];
-      const directs = tree.nodes.filter(n => !n.isRoot && n.isDirect);
-      const transitives = tree.nodes.filter(n => !n.isRoot && !n.isDirect);
+    const searchInput = document.getElementById('dep-search');
+    const toggleTransBtn = document.getElementById('btn-toggle-trans');
+
+    let showTransitives = true;
+    let selectedNodeId = null;
+    let panX = 0, panY = 0, scale = 1;
+    let isDragging = false, dragStartX = 0, dragStartY = 0;
+
+    function updateTransform() {
+      viewport.setAttribute('transform', 'translate(' + panX + ',' + panY + ') scale(' + scale + ')');
+    }
+
+    document.getElementById('btn-zoom-in').addEventListener('click', () => {
+      scale = Math.min(3, scale * 1.2);
+      updateTransform();
+    });
+    document.getElementById('btn-zoom-out').addEventListener('click', () => {
+      scale = Math.max(0.4, scale / 1.2);
+      updateTransform();
+    });
+    document.getElementById('btn-zoom-reset').addEventListener('click', () => {
+      panX = 0; panY = 0; scale = 1; selectedNodeId = null;
+      updateTransform();
+      renderGraph();
+    });
+
+    wrap.addEventListener('wheel', e => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 0.88;
+      scale = Math.max(0.4, Math.min(3, scale * factor));
+      updateTransform();
+    }, { passive: false });
+
+    wrap.addEventListener('mousedown', e => {
+      if (e.target.closest && e.target.closest('g[data-node]')) return;
+      isDragging = true;
+      dragStartX = e.clientX - panX;
+      dragStartY = e.clientY - panY;
+    });
+    window.addEventListener('mousemove', e => {
+      if (!isDragging) return;
+      panX = e.clientX - dragStartX;
+      panY = e.clientY - dragStartY;
+      updateTransform();
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    toggleTransBtn.addEventListener('click', () => {
+      showTransitives = !showTransitives;
+      toggleTransBtn.textContent = showTransitives ? 'Hide Transitives' : 'Show Transitives';
+      renderGraph();
+    });
+    searchInput.addEventListener('input', () => renderGraph());
+
+    function renderGraph() {
+      while (viewport.firstChild) viewport.removeChild(viewport.firstChild);
+      if (tree.nodes.length === 0) return;
+
+      const query = (searchInput.value || '').trim().toLowerCase();
+      const visibleNodes = tree.nodes.filter(n => showTransitives || n.isRoot || n.isDirect);
+      const visibleIds = new Set(visibleNodes.map(n => n.id));
+      const visibleEdges = tree.edges.filter(e => visibleIds.has(e.from) && visibleIds.has(e.to));
+
+      const cx = 450, cy = 220;
+      const root = visibleNodes.find(n => n.isRoot) || visibleNodes[0];
+      const directs = visibleNodes.filter(n => !n.isRoot && n.isDirect);
+      const transitives = visibleNodes.filter(n => !n.isRoot && !n.isDirect);
 
       const positions = new Map();
-      positions.set(root.id, { x: 400, y: 36 });
+      const nodeAngles = new Map();
+      positions.set(root.id, { x: cx, y: cy });
 
-      const placeRow = (list, y) => {
-        const count = list.length;
-        list.forEach((n, idx) => {
-          const x = count === 1 ? 400 : 40 + (idx * 720) / Math.max(1, count - 1);
-          positions.set(n.id, { x, y });
+      const directRadius = transitives.length > 0 ? 125 : 155;
+      directs.forEach((n, idx) => {
+        const angle = (idx / Math.max(1, directs.length)) * Math.PI * 2 - Math.PI / 2;
+        nodeAngles.set(n.id, angle);
+        positions.set(n.id, {
+          x: cx + Math.cos(angle) * directRadius,
+          y: cy + Math.sin(angle) * directRadius,
         });
-      };
-      placeRow(directs, 140);
-      placeRow(transitives, 255);
+      });
+
+      // Group transitives near their parent angle or distribute evenly on outer ring
+      const transBuckets = new Map();
+      transitives.forEach(tNode => {
+        const parentEdge = visibleEdges.find(e => e.to === tNode.id && nodeAngles.has(e.from));
+        const key = parentEdge ? parentEdge.from : '__other__';
+        if (!transBuckets.has(key)) transBuckets.set(key, []);
+        transBuckets.get(key).push(tNode);
+      });
+
+      let fallbackIdx = 0;
+      transBuckets.forEach((list, parentId) => {
+        const baseAngle = nodeAngles.has(parentId)
+          ? nodeAngles.get(parentId)
+          : (fallbackIdx++ / Math.max(1, transitives.length)) * Math.PI * 2;
+        const spread = Math.min(0.9, 0.22 * list.length);
+        list.forEach((n, i) => {
+          const offset = list.length === 1 ? 0 : ((i / (list.length - 1)) - 0.5) * spread;
+          const angle = baseAngle + offset;
+          const r = 205 + (i % 2) * 28;
+          positions.set(n.id, {
+            x: cx + Math.cos(angle) * r,
+            y: cy + Math.sin(angle) * r,
+          });
+        });
+      });
+
+      const connectedToSelected = new Set();
+      if (selectedNodeId) {
+        connectedToSelected.add(selectedNodeId);
+        visibleEdges.forEach(e => {
+          if (e.from === selectedNodeId) connectedToSelected.add(e.to);
+          if (e.to === selectedNodeId) connectedToSelected.add(e.from);
+        });
+      }
 
       const ns = 'http://www.w3.org/2000/svg';
-      tree.edges.forEach(e => {
+
+      // Draw curved edges
+      visibleEdges.forEach(e => {
         const p1 = positions.get(e.from);
         const p2 = positions.get(e.to);
         if (!p1 || !p2) return;
-        const line = document.createElementNS(ns, 'line');
-        line.setAttribute('x1', p1.x);
-        line.setAttribute('y1', p1.y);
-        line.setAttribute('x2', p2.x);
-        line.setAttribute('y2', p2.y);
-        line.setAttribute('stroke', 'rgba(127,127,127,0.35)');
-        line.setAttribute('stroke-width', '1');
-        svg.appendChild(line);
+        const isHighlighted = selectedNodeId && (e.from === selectedNodeId || e.to === selectedNodeId);
+        const isDimmed = selectedNodeId && !isHighlighted;
+
+        const mx = (p1.x + p2.x) / 2 + (cy - (p1.y + p2.y) / 2) * 0.08;
+        const my = (p1.y + p2.y) / 2 + ((p1.x + p2.x) / 2 - cx) * 0.08;
+
+        const path = document.createElementNS(ns, 'path');
+        path.setAttribute('d', 'M ' + p1.x + ' ' + p1.y + ' Q ' + mx + ' ' + my + ' ' + p2.x + ' ' + p2.y);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', isHighlighted ? '#38bdf8' : 'rgba(148,163,184,0.35)');
+        path.setAttribute('stroke-width', isHighlighted ? '2' : '1');
+        if (isDimmed) path.setAttribute('opacity', '0.18');
+        viewport.appendChild(path);
       });
 
-      tree.nodes.forEach(n => {
+      // Draw nodes
+      visibleNodes.forEach(n => {
         const pos = positions.get(n.id);
         if (!pos) return;
+        const matchesQuery = !query || n.name.toLowerCase().includes(query);
+        const isSelected = selectedNodeId === n.id;
+        const isDimmed = (selectedNodeId && !connectedToSelected.has(n.id)) || (query && !matchesQuery);
+
         const g = document.createElementNS(ns, 'g');
+        g.setAttribute('data-node', n.id);
         g.style.cursor = 'pointer';
+        if (isDimmed) g.setAttribute('opacity', '0.22');
+
+        const r = n.isRoot ? 18 : n.isDirect ? 11 : 7;
+        const fill = n.isRoot ? '#38bdf8' : n.isDirect ? '#34d399' : '#fbbf24';
+
+        if (isSelected) {
+          const halo = document.createElementNS(ns, 'circle');
+          halo.setAttribute('cx', pos.x);
+          halo.setAttribute('cy', pos.y);
+          halo.setAttribute('r', r + 6);
+          halo.setAttribute('fill', 'none');
+          halo.setAttribute('stroke', '#38bdf8');
+          halo.setAttribute('stroke-width', '2');
+          g.appendChild(halo);
+        }
 
         const circle = document.createElementNS(ns, 'circle');
         circle.setAttribute('cx', pos.x);
         circle.setAttribute('cy', pos.y);
-        circle.setAttribute('r', n.isRoot ? 12 : n.isDirect ? 8 : 5);
-        circle.setAttribute('fill', n.isRoot ? '#3794ff' : n.isDirect ? '#7cc36e' : '#d97706');
+        circle.setAttribute('r', r);
+        circle.setAttribute('fill', fill);
+        circle.setAttribute('stroke', '#0f172a');
+        circle.setAttribute('stroke-width', '2');
         g.appendChild(circle);
 
-        if (n.isRoot || n.isDirect || tree.nodes.length <= 20) {
+        if (n.isRoot || n.isDirect || isSelected || (query && matchesQuery) || visibleNodes.length <= 24) {
+          const label = n.name.length > 16 ? n.name.slice(0, 14) + '..' : n.name;
           const text = document.createElementNS(ns, 'text');
           text.setAttribute('x', pos.x);
-          text.setAttribute('y', pos.y + (n.isRoot ? -16 : 18));
+          text.setAttribute('y', pos.y + r + 13);
           text.setAttribute('text-anchor', 'middle');
-          text.setAttribute('font-size', '10');
+          text.setAttribute('font-size', n.isRoot ? '12' : '10');
+          text.setAttribute('font-weight', n.isRoot || n.isDirect ? '600' : '400');
           text.setAttribute('fill', 'currentColor');
-          text.textContent = n.name.length > 14 ? n.name.slice(0, 12) + '..' : n.name;
+          text.textContent = label;
           g.appendChild(text);
         }
 
-        g.addEventListener('click', () => {
-          const outCount = tree.edges.filter(e => e.from === n.id).length;
-          infoEl.textContent = n.name + '@' + n.version + (n.isRoot ? ' (Project Root)' : n.isDirect ? ' (Direct Dependency)' : ' (Transitive)') + ' — ' + outCount + ' outgoing edge(s)';
+        g.addEventListener('click', ev => {
+          ev.stopPropagation();
+          selectedNodeId = selectedNodeId === n.id ? null : n.id;
+          renderGraph();
+
+          const depsOut = tree.edges.filter(e => e.from === n.id).map(e => e.to);
+          const depsIn = tree.edges.filter(e => e.to === n.id).map(e => e.from);
+          const kindLabel = n.isRoot ? 'Project Root' : n.isDirect ? 'Direct Dependency' : 'Transitive Dependency';
+          infoEl.innerHTML =
+            '<div class="node-card-title">' + n.name + ' @ ' + n.version + '</div>' +
+            '<div class="node-card-meta">' + kindLabel + ' · ' + depsOut.length + ' outgoing · ' + depsIn.length + ' incoming</div>' +
+            (depsOut.length > 0 ? '<div><strong>Depends on:</strong><div class="node-chips">' + depsOut.slice(0, 12).map(id => '<span class="chip">' + id + '</span>').join('') + '</div></div>' : '') +
+            (depsIn.length > 0 ? '<div style="margin-top:6px"><strong>Required by:</strong><div class="node-chips">' + depsIn.slice(0, 12).map(id => '<span class="chip">' + id + '</span>').join('') + '</div></div>' : '');
         });
 
-        svg.appendChild(g);
+        viewport.appendChild(g);
       });
     }
+
+    renderGraph();
   </script>
 </body>
 </html>`;
