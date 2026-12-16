@@ -1,6 +1,7 @@
 const cheerio = require('cheerio');
 const { getPackages: getPackagesFromJS, parse } = require('./babel-parser.js');
 const { Lang } = require('./langs.js');
+const { analyzePythonSource } = require('./python-ast-bridge.js');
 
 function extractScriptFromHtml(html) {
   try {
@@ -35,6 +36,8 @@ function getPackages(fileName, source, language) {
     );
   } else if ([Lang.TYPESCRIPT, Lang.JAVASCRIPT].some(l => l === language)) {
     return getPackagesFromJS(fileName, source, language);
+  } else if (language === Lang.PYTHON) {
+    return analyzePythonSource(fileName, source).imports;
   } else {
     return [];
   }

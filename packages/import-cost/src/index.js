@@ -8,6 +8,14 @@ const {
   analyzePackageJson,
   analyzePackageLock,
 } = require('./dependency-analyzer.js');
+const { analyzePythonSource } = require('./python-ast-bridge.js');
+const {
+  normalizePythonName,
+  mapImportToPyPi,
+  parseRequirementsTxt,
+  parsePyprojectToml,
+  analyzePythonProject,
+} = require('./python-dependency-analyzer.js');
 const {
   PACKAGE_ALTERNATIVES,
   getOptimizationRecommendations,
@@ -65,6 +73,12 @@ module.exports = {
   normalizePackageName,
   analyzePackageJson,
   analyzePackageLock,
+  analyzePythonSource,
+  normalizePythonName,
+  mapImportToPyPi,
+  parseRequirementsTxt,
+  parsePyprojectToml,
+  analyzePythonProject,
   PACKAGE_ALTERNATIVES,
   getOptimizationRecommendations,
 };

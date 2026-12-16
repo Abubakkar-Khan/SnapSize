@@ -19,7 +19,8 @@
     "onLanguage:typescript",
     "onLanguage:typescriptreact",
     "onLanguage:vue",
-    "onLanguage:svelte"
+    "onLanguage:svelte",
+    "onLanguage:python"
   ],
   "keywords": [
     "snapsize",
@@ -124,6 +125,13 @@
             "\\.svelte$"
           ],
           "description": "File extensions to be parsed by the Svelte parser"
+        },
+        "snapsize.pythonExtensions": {
+          "type": "array",
+          "default": [
+            "\\.py$"
+          ],
+          "description": "File extensions to be parsed by the Python AST analyzer"
         },
         "snapsize.bundleSizeDecoration": {
           "type": "string",

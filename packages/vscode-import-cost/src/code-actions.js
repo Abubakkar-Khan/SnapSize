@@ -59,6 +59,20 @@ function buildRemoveUnusedEdit(document, unused) {
     return edit;
   }
 
+  // Fallback for multi-specifier lines without byte offsets (e.g. Python `from x import a, b`)
+  const zeroLine = Math.max(0, (unused.line || 1) - 1);
+  if (zeroLine < document.lineCount && unused.localName) {
+    const line = document.lineAt(zeroLine);
+    const nameEsc = unused.localName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const updated = line.text
+      .replace(new RegExp(`\\b${nameEsc}\\s*,\\s*`), '')
+      .replace(new RegExp(`,\\s*\\b${nameEsc}\\b`), '');
+    if (updated !== line.text) {
+      edit.replace(document.uri, line.range, updated);
+      return edit;
+    }
+  }
+
   return null;
 }
 

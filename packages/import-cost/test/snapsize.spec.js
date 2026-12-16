@@ -6,6 +6,9 @@ const {
   normalizePackageName,
   analyzePackageJson,
   analyzePackageLock,
+  analyzePythonProject,
+  parseRequirementsTxt,
+  parsePyprojectToml,
   getOptimizationRecommendations,
 } = require('../src/index.js');
 
@@ -190,6 +193,112 @@ describe('SnapSize Core Analyzers', () => {
       expect(recs).to.have.lengthOf(6);
       expect(recs.map(r => r.alternative).join(' ')).to.include('Web Crypto');
       expect(recs.map(r => r.alternative).join(' ')).to.include('Intl.NumberFormat');
+    });
+  });
+
+  describe('Python Language Support', () => {
+    it('detects unused Python imports with scope awareness', () => {
+      const pyCode = `
+import os
+import json
+from typing import List, Optional
+from math import sqrt as s
+
+__all__ = ["used_fn"]
+
+def used_fn(items: List[str]) -> float:
+    import sys
+    return s(len(items))
+
+print(os.getcwd())
+`;
+      const unused = detectUnusedImports('app.py', pyCode, Lang.PYTHON);
+      expect(unused.map(u => u.localName)).to.deep.equal([
+        'sys',
+        'json',
+        'Optional',
+      ]);
+    });
+
+    it('detects Python memory inefficiency patterns via built-in ast', () => {
+      const pyCode = `
+for i in range(10):
+    arr = [1, 2, 3]
+    obj = {"i": i}
+
+total = sum([x * x for x in range(100)])
+`;
+      const warnings = detectMemoryInefficiencies('mem.py', pyCode, Lang.PYTHON);
+      const rules = warnings.map(w => w.ruleId);
+      expect(rules).to.include('array-in-loop');
+      expect(rules).to.include('object-in-loop');
+      expect(rules).to.include('unnecessary-list-comprehension');
+    });
+
+    it('parses requirements.txt and pyproject.toml, detects unused & duplicate deps, and builds tree', () => {
+      const reqTxt = `
+requests==2.31.0
+Pillow>=10.0.0
+flask==2.3.0
+`;
+      const pyproject = `
+[project]
+name = "py-demo"
+version = "0.1.0"
+dependencies = [
+  "requests>=2.28.0",
+  "pydantic>=2.0"
+]
+`;
+      const poetryLock = `
+[[package]]
+name = "requests"
+version = "2.31.0"
+
+[package.dependencies]
+urllib3 = ">=1.21.1"
+
+[[package]]
+name = "urllib3"
+version = "2.0.7"
+`;
+      const reqs = parseRequirementsTxt(reqTxt);
+      expect(reqs.map(r => r.normalizedName)).to.deep.equal([
+        'requests',
+        'pillow',
+        'flask',
+      ]);
+
+      const pyproj = parsePyprojectToml(pyproject);
+      expect(pyproj.name).to.equal('py-demo');
+      expect(pyproj.dependencies).to.have.lengthOf(2);
+
+      const analysis = analyzePythonProject({
+        requirementsText: reqTxt,
+        pyprojectText: pyproject,
+        poetryLockText: poetryLock,
+        usedImports: ['requests', 'PIL'],
+      });
+
+      expect(analysis.unusedDependencies.map(d => d.normalizedName)).to.deep.equal([
+        'flask',
+        'pydantic',
+      ]);
+      expect(analysis.duplicates.map(d => d.name)).to.include('requests');
+      expect(analysis.dependencyTree.nodes.length).to.be.greaterThan(4);
+      expect(analysis.dependencyTree.edges.length).to.be.greaterThan(3);
+    });
+
+    it('generates optimization recommendations for Python packages', () => {
+      const recs = getOptimizationRecommendations({
+        analyzedPackages: [
+          { fileName: 'main.py', name: 'requests', line: 1 },
+          { fileName: 'main.py', name: 'pandas', line: 2 },
+        ],
+      });
+      expect(recs).to.have.lengthOf(2);
+      expect(recs[0].alternative).to.include('httpx');
+      expect(recs[1].alternative).to.include('polars');
     });
   });
 });

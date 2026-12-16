@@ -8,8 +8,11 @@ const {
   detectMemoryInefficiencies,
   analyzePackageJson,
   analyzePackageLock,
+  analyzePythonSource,
+  analyzePythonProject,
 } = require('import-cost');
 const {
+  updateFilePackages,
   updateFileStaticAnalysis,
   updateProjectAnalysis,
 } = require('./state');
@@ -28,13 +31,27 @@ function inferLanguage(fsPath) {
   if (/\.svelte$/i.test(fsPath)) {
     return Lang.SVELTE;
   }
+  if (/\.py$/i.test(fsPath)) {
+    return Lang.PYTHON;
+  }
   return null;
 }
 
-async function readJsonUri(uri) {
+async function readTextUri(uri) {
   try {
     const raw = await workspace.fs.readFile(uri);
-    const text = Buffer.from(raw).toString('utf8');
+    return Buffer.from(raw).toString('utf8');
+  } catch (e) {
+    return null;
+  }
+}
+
+async function readJsonUri(uri) {
+  const text = await readTextUri(uri);
+  if (!text) {
+    return null;
+  }
+  try {
     return JSON.parse(text);
   } catch (e) {
     return null;
@@ -79,41 +96,134 @@ function buildFallbackTreeFromPackageJson(packageJson) {
   return { nodes, edges };
 }
 
-async function resolveProjectRootUri(rootFolder) {
-  // 1. Check rootFolder directly
-  const rootPkg = await workspace.findFiles(
-    new RelativePattern(rootFolder, 'package.json'),
-    '**/node_modules/**',
-    1,
-  );
-  if (rootPkg.length > 0) {
-    return rootFolder.uri;
-  }
-
-  // 2. If user opened a parent folder, find nested package.json files
-  const allPkgs = await workspace.findFiles(
-    new RelativePattern(rootFolder, '**/package.json'),
-    '{**/node_modules/**,**/dist/**,**/build/**,**/.git/**}',
-    25,
-  );
-  if (allPkgs.length === 0) {
-    return rootFolder.uri;
-  }
-
-  // Prefer the package.json whose folder contains the currently active editor file
-  const activePath = window.activeTextEditor?.document?.uri?.fsPath;
-  if (activePath) {
-    const matching = allPkgs
-      .filter(u => activePath.startsWith(path.dirname(u.fsPath)))
-      .sort((a, b) => b.fsPath.length - a.fsPath.length);
-    if (matching.length > 0) {
-      return matching[0].with({ path: path.posix.dirname(matching[0].path) });
+async function resolveManifestFolder(rootFolder, patterns) {
+  for (const pat of patterns) {
+    const rootMatch = await workspace.findFiles(
+      new RelativePattern(rootFolder, pat),
+      '**/node_modules/**',
+      1,
+    );
+    if (rootMatch.length > 0) {
+      return { uri: rootFolder.uri, kind: pat };
     }
   }
 
-  // Otherwise pick the shallowest package.json
-  allPkgs.sort((a, b) => a.fsPath.length - b.fsPath.length);
-  return allPkgs[0].with({ path: path.posix.dirname(allPkgs[0].path) });
+  // Fallback: check nested manifests (e.g. if user opened a parent folder)
+  const activePath = window.activeTextEditor?.document?.uri?.fsPath;
+  const allMatches = [];
+  for (const pat of patterns) {
+    const found = await workspace.findFiles(
+      new RelativePattern(rootFolder, `**/${pat}`),
+      '{**/node_modules/**,**/venv/**,**/.venv/**,**/dist/**,**/build/**,**/.git/**}',
+      20,
+    );
+    found.forEach(u => allMatches.push({ uri: u, kind: pat }));
+  }
+
+  if (allMatches.length === 0) {
+    return null;
+  }
+
+  if (activePath) {
+    const matching = allMatches
+      .filter(m => activePath.startsWith(path.dirname(m.uri.fsPath)))
+      .sort((a, b) => b.uri.fsPath.length - a.uri.fsPath.length);
+    if (matching.length > 0) {
+      return {
+        uri: matching[0].uri.with({
+          path: path.posix.dirname(matching[0].uri.path),
+        }),
+        kind: matching[0].kind,
+      };
+    }
+  }
+
+  allMatches.sort((a, b) => a.uri.fsPath.length - b.uri.fsPath.length);
+  return {
+    uri: allMatches[0].uri.with({
+      path: path.posix.dirname(allMatches[0].uri.path),
+    }),
+    kind: allMatches[0].kind,
+  };
+}
+
+async function scanPythonWorkspace(projectUri, rootFolderName) {
+  const reqUris = await workspace.findFiles(
+    new RelativePattern(projectUri, 'requirements*.txt'),
+    '{**/venv/**,**/.venv/**,**/.git/**}',
+    5,
+  );
+  const pyprojUris = await workspace.findFiles(
+    new RelativePattern(projectUri, 'pyproject.toml'),
+    '{**/venv/**,**/.venv/**,**/.git/**}',
+    1,
+  );
+  const lockUris = await workspace.findFiles(
+    new RelativePattern(projectUri, 'poetry.lock'),
+    '{**/venv/**,**/.venv/**,**/.git/**}',
+    1,
+  );
+
+  let requirementsText = '';
+  for (const u of reqUris) {
+    const txt = await readTextUri(u);
+    if (txt) {
+      requirementsText += `\n${txt}`;
+    }
+  }
+  const pyprojectText = pyprojUris[0] ? await readTextUri(pyprojUris[0]) : '';
+  const poetryLockText = lockUris[0] ? await readTextUri(lockUris[0]) : '';
+
+  const pyFiles = await workspace.findFiles(
+    new RelativePattern(projectUri, '**/*.py'),
+    '{**/venv/**,**/.venv/**,**/__pycache__/**,**/node_modules/**,**/dist/**,**/build/**,**/.git/**}',
+    300,
+  );
+
+  const usedImports = new Set();
+
+  for (const fileUri of pyFiles) {
+    try {
+      const text = await readTextUri(fileUri);
+      if (!text) {
+        continue;
+      }
+      const res = analyzePythonSource(fileUri.fsPath, text);
+      res.imports.forEach(p => {
+        if (p && p.name) {
+          usedImports.add(p.name);
+        }
+      });
+      updateFileStaticAnalysis(
+        fileUri.fsPath,
+        res.unusedImports,
+        res.memoryWarnings,
+      );
+      if (res.imports.length > 0) {
+        updateFilePackages(fileUri.fsPath, res.imports);
+      }
+    } catch (err) {
+      // Ignore individual unparseable Python files
+    }
+  }
+
+  const pyResult = analyzePythonProject({
+    projectName: rootFolderName || 'python-project',
+    requirementsText,
+    pyprojectText,
+    poetryLockText,
+    usedImports: Array.from(usedImports),
+  });
+
+  updateProjectAnalysis({
+    projectName: pyResult.name,
+    dependencies: pyResult.dependencies,
+    devDependencies: pyResult.devDependencies,
+    unusedDependencies: pyResult.unusedDependencies,
+    duplicates: pyResult.duplicates,
+    dependencyTree: pyResult.dependencyTree,
+    totalInstalled: pyResult.totalInstalled,
+  });
 }
 
 async function scanWorkspaceProject() {
@@ -124,7 +234,41 @@ async function scanWorkspaceProject() {
 
   const rootFolder = folders[0];
   try {
-    const projectUri = await resolveProjectRootUri(rootFolder);
+    const resolved = await resolveManifestFolder(rootFolder, [
+      'package.json',
+      'requirements.txt',
+      'pyproject.toml',
+    ]);
+
+    const activeIsPython =
+      window.activeTextEditor?.document?.languageId === 'python';
+
+    // If Python manifest is found (and no package.json at same level) or active file is Python without package.json
+    if (
+      (resolved &&
+        (resolved.kind === 'requirements.txt' ||
+          resolved.kind === 'pyproject.toml')) ||
+      (!resolved && activeIsPython)
+    ) {
+      const pyUri = resolved ? resolved.uri : rootFolder.uri;
+      await scanPythonWorkspace(pyUri, rootFolder.name);
+      return;
+    }
+
+    // Check if there are .py files and no package.json at all
+    if (!resolved) {
+      const anyPy = await workspace.findFiles(
+        new RelativePattern(rootFolder, '**/*.py'),
+        '{**/venv/**,**/.venv/**,**/.git/**}',
+        1,
+      );
+      if (anyPy.length > 0) {
+        await scanPythonWorkspace(rootFolder.uri, rootFolder.name);
+        return;
+      }
+    }
+
+    const projectUri = resolved ? resolved.uri : rootFolder.uri;
 
     const pkgUris = await workspace.findFiles(
       new RelativePattern(projectUri, 'package.json'),
@@ -141,7 +285,10 @@ async function scanWorkspaceProject() {
     const lockfile = lockUris[0] ? await readJsonUri(lockUris[0]) : null;
 
     const sourceFiles = await workspace.findFiles(
-      new RelativePattern(projectUri, '**/*.{js,jsx,ts,tsx,mjs,cjs,vue,svelte}'),
+      new RelativePattern(
+        projectUri,
+        '**/*.{js,jsx,ts,tsx,mjs,cjs,vue,svelte}',
+      ),
       '{**/node_modules/**,**/dist/**,**/build/**,**/.git/**,**/out/**}',
       500,
     );
@@ -154,8 +301,10 @@ async function scanWorkspaceProject() {
         continue;
       }
       try {
-        const raw = await workspace.fs.readFile(fileUri);
-        const text = Buffer.from(raw).toString('utf8');
+        const text = await readTextUri(fileUri);
+        if (!text) {
+          continue;
+        }
 
         const pkgs = getPackages(fileUri.fsPath, text, lang);
         pkgs.forEach(p => {

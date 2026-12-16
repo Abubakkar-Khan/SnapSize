@@ -1,6 +1,8 @@
 const traverse = require('@babel/traverse').default;
 const t = require('@babel/types');
 const { parseSource } = require('./parser.js');
+const { Lang } = require('./langs.js');
+const { analyzePythonSource } = require('./python-ast-bridge.js');
 
 /**
  * Collects identifier names referenced in TypeScript type nodes or JSX elements,
@@ -97,6 +99,9 @@ function isBindingUsed(path, localName, extraRefs) {
 function detectUnusedImports(fileName, source, language) {
   if (!source) {
     return [];
+  }
+  if (language === Lang.PYTHON) {
+    return analyzePythonSource(fileName, source).unusedImports;
   }
 
   let parsed;

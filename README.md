@@ -3,7 +3,7 @@
 > **Snap Away the Code Bloat** — An intelligent VS Code extension for real-time bundle-size analysis, dead-code & dependency hygiene, memory-pattern warnings, and actionable optimization.
 
 ![VS Code](https://img.shields.io/badge/VS%20Code-%5E1.64.0-007ACC?style=flat-square&logo=visualstudiocode)
-![Languages](https://img.shields.io/badge/JS%20%7C%20TS%20%7C%20Vue%20%7C%20Svelte-F7DF1E?style=flat-square)
+![Languages](https://img.shields.io/badge/JS%20%7C%20TS%20%7C%20Python%20%7C%20Vue%20%7C%20Svelte-F7DF1E?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-34D399?style=flat-square)
 
 SnapSize turns your editor into a lightweight resource-analysis assistant. Instead of guessing why your bundle is bloated or hunting through `package-lock.json`, SnapSize measures imported package sizes inline, flags unused imports and duplicate dependencies, warns about wasteful memory patterns, visualizes your dependency tree, and offers one-click safe fixes.
@@ -39,6 +39,16 @@ for (let i = 0; i < items.length; i++) {
 const names = items.reduce((acc, x) => [...acc, x.name], []); // ⚠ O(n²) accumulator spread in .reduce()
 ```
 
+```python
+import requests                       # 💡 Suggests httpx or stdlib urllib.request
+import json                           # ⚠ Unused import 'json'
+
+for i in range(100):
+    buf = [1, 2, 3]                   # ⚠ Repeated list allocation inside loop
+
+total = sum([x * x for x in nums])    # ⚠ Unnecessary list comprehension; use generator sum(...)
+```
+
 ---
 
 ## What SnapSize Does
@@ -50,18 +60,19 @@ Every `import`, `require()`, and dynamic `import()` is bundled in memory with We
 - **Red (`>= 100 KB`)** — Heavy package worth reviewing
 
 ### 2. Dead Code & Dependency Hygiene
-- **Unused Imports:** Detects unused ES module specifiers and CommonJS `require` bindings (while respecting JSX `React` usage and TypeScript type-only references).
-- **Unused Dependencies:** Scans your project's source files and compares them against `package.json` to find installed packages that are never imported.
-- **Duplicate Dependencies:** Inspects `package-lock.json` (`v1`, `v2`, and `v3`) to uncover packages installed with multiple conflicting versions.
+- **Unused Imports:** Detects unused ES module / CommonJS imports (JS/TS) and scope-aware unused `import` / `from ... import` bindings (Python via built-in `ast`).
+- **Unused Dependencies:** Scans your project's source files and compares them against `package.json` (JS/TS) or `requirements.txt` / `pyproject.toml` (Python) to find declared packages that are never imported.
+- **Duplicate Dependencies:** Inspects `package-lock.json` (`v1`, `v2`, `v3`) and Python manifests (`requirements.txt`, `pyproject.toml`, `poetry.lock`) to uncover conflicting or repeated package versions.
 
 ### 3. Static Memory Pattern Warnings
-Traverses the Babel AST to warn about common allocation anti-patterns *(static heuristics, not runtime heap measurements)*:
-- **`array-in-loop` / `object-in-loop`:** Creating `[...]`, `{...}`, `new Array()`, `new Map()`, or `new Set()` on every loop iteration.
+Traverses the Babel AST (JS/TS) and Python's built-in `ast` to warn about common allocation anti-patterns *(static heuristics, not runtime heap measurements)*:
+- **`array-in-loop` / `object-in-loop`:** Creating lists/arrays, dicts/objects, or sets on every loop iteration.
 - **`spread-in-reduce`:** Using `[...acc, item]` or `{...acc, ...}` inside `.reduce()`, which causes `O(n²)` copying.
-- **`repeated-array-copy` / `unnecessary-spread`:** Repeated `[...arr]`, `.slice()`, or `.concat()` calls inside loops or redundant literal spreads.
+- **`repeated-array-copy` / `unnecessary-spread`:** Repeated `[...arr]`, `.slice()`, `.concat()`, `[ *list ]`, or `.copy()` calls inside loops.
+- **`unnecessary-list-comprehension` (Python):** Passing `[...]` instead of a generator expression to `sum()`, `any()`, `all()`, `max()`, or `min()`.
 
 ### 4. Optimization Engine & Safe Quick Fixes
-Matches heavy libraries against lighter alternatives (e.g., `moment` → `dayjs` / `date-fns`, `lodash` → `lodash/<fn>`, `axios` → native `fetch`, `uuid` → `crypto.randomUUID()`, `chalk` → `picocolors`) with **Before vs. After** size comparisons and safe **`Ctrl+.`** Quick Fixes.
+Matches heavy libraries against lighter alternatives (JS/TS: `moment` → `dayjs`, `lodash` → `lodash/<fn>`, `axios` → `fetch`, `uuid` → `crypto.randomUUID()`, `chalk` → `picocolors`; Python: `requests` → `httpx`/`urllib.request`, `pandas` → `polars`/`csv`, `bs4` → `selectolax`, `nose` → `pytest`) with **Before vs. After** comparisons and safe **`Ctrl+.`** Quick Fixes.
 
 ---
 
@@ -93,14 +104,17 @@ flowchart TD
 
   subgraph Core["Core Analysis Engine"]
     Parser["AST Parser - Babel"]
+    PyBridge["Python AST Adapter - ast"]
     Bundler["Webpack Size Bundler"]
     UnusedImp["Unused Import Detector"]
     MemAnalyzer["Memory Heuristic Analyzer"]
     DepAnalyzer["Dependency and Lockfile Analyzer"]
+    PyDepAnalyzer["Python Dependency Analyzer"]
     RecEngine["Optimization Engine"]
   end
 
   Ext --> Parser
+  Ext --> PyBridge
   Ext --> Bundler
   Ext --> UnusedImp
   Ext --> MemAnalyzer
@@ -109,9 +123,11 @@ flowchart TD
   Ext --> Diag
 
   Scanner --> Parser
+  Scanner --> PyBridge
   Scanner --> UnusedImp
   Scanner --> MemAnalyzer
   Scanner --> DepAnalyzer
+  Scanner --> PyDepAnalyzer
   Scanner --> State
 
   State --> RecEngine
@@ -156,13 +172,13 @@ sequenceDiagram
 
 ### 1. Install
 ```powershell
-code --install-extension packages/vscode-import-cost/snapsize-1.0.3.vsix --force
+code --install-extension packages/vscode-import-cost/snapsize-1.0.5.vsix --force
 ```
 *(Or open `packages/vscode-import-cost` in VS Code and press **`F5`** to run in Extension Development Host.)*
 
-### 2. Analyze Any Project
-1. Open your JavaScript, TypeScript, or React project folder (containing `package.json` and `node_modules`) in VS Code.
-2. **Inline Sizes & Quick Fixes:** Open any `.js`, `.jsx`, `.ts`, or `.tsx` file to view `⚡` package sizes and press **`Ctrl+.`** on flagged imports for safe Quick Fixes.
+### 2. Analyze Any Project (JavaScript, TypeScript, or Python)
+1. Open your **JavaScript/TypeScript** project folder (`package.json` + `node_modules`) **or** your **Python** project folder (`requirements.txt` / `pyproject.toml` + `.py` files, with Python 3 installed on PATH) in VS Code.
+2. **Inline Sizes & Quick Fixes:** Open any `.js`, `.jsx`, `.ts`, `.tsx`, or `.py` file to view diagnostics and press **`Ctrl+.`** on flagged imports for safe Quick Fixes.
 3. **Resource Explorer:** Click the **SnapSize** icon in the left **Activity Bar** to browse packages, unused imports/dependencies, duplicates, memory warnings, and optimizations.
 4. **Resource Dashboard:** Press **`Ctrl+Shift+P`** → **`SnapSize: Open Resource Dashboard`** to inspect KPIs, charts, and the interactive radial dependency graph (drag to pan, scroll to zoom, click any node to inspect).
 5. **Optimization Panel:** Press **`Ctrl+Shift+P`** → **`SnapSize: Open Optimization Panel`** (or click **Inspect** in the Dashboard) to view Before/After comparisons and click **Apply Safe Fix**.
@@ -175,7 +191,7 @@ code --install-extension packages/vscode-import-cost/snapsize-1.0.3.vsix --force
 |---|---|
 | `SnapSize: Open Resource Dashboard` | Opens the Resource Dashboard Webview |
 | `SnapSize: Open Optimization Panel` | Opens the Optimization Panel Webview |
-| `SnapSize: Rescan Project` | Re-scans `package.json`, `package-lock.json`, and source files |
+| `SnapSize: Rescan Project` | Re-scans `package.json`, `package-lock.json`, `requirements.txt`, `pyproject.toml`, and source files |
 | `SnapSize: Toggle Inline Analysis` | Enables or disables inline package size decorations |
 
 | Setting | Default | Description |
@@ -183,6 +199,7 @@ code --install-extension packages/vscode-import-cost/snapsize-1.0.3.vsix --force
 | `snapsize.smallPackageSize` | `50` | Upper limit (KB) for green highlighting |
 | `snapsize.mediumPackageSize` | `100` | Upper limit (KB) for yellow highlighting |
 | `snapsize.bundleSizeDecoration` | `"both"` | Show `"both"`, `"minified"`, or `"compressed"` sizes |
+| `snapsize.pythonExtensions` | `["\\.py$"]` | File extensions parsed by the Python `ast` analyzer |
 | `snapsize.timeout` | `20000` | Bundle calculation timeout (ms) |
 | `snapsize.debug` | `false` | Enable debug logging in the **SnapSize** Output channel |
 

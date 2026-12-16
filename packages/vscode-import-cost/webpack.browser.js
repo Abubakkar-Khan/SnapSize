@@ -32,6 +32,7 @@ const config = {
       'esbuild': false,
       'graceful-fs': false,
       'inspector': false,
+      'child_process': false,
     },
     fallback: {
       fs: require.resolve('memfs'),

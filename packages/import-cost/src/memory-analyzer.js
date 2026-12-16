@@ -1,6 +1,8 @@
 const traverse = require('@babel/traverse').default;
 const t = require('@babel/types');
 const { parseSource } = require('./parser.js');
+const { Lang } = require('./langs.js');
+const { analyzePythonSource } = require('./python-ast-bridge.js');
 
 const LOOP_TYPES = new Set([
   'ForStatement',
@@ -101,6 +103,9 @@ function makeWarning(
 function detectMemoryInefficiencies(fileName, source, language) {
   if (!source) {
     return [];
+  }
+  if (language === Lang.PYTHON) {
+    return analyzePythonSource(fileName, source).memoryWarnings;
   }
 
   let parsed;

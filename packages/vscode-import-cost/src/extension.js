@@ -15,6 +15,7 @@ const {
   Lang,
   detectUnusedImports,
   detectMemoryInefficiencies,
+  analyzePythonSource,
 } = require('import-cost');
 const { calculated, setDecorations, clearDecorations } = require('./decorator');
 const { updateFilePackages, updateFileStaticAnalysis } = require('./state');
@@ -50,6 +51,7 @@ function activate(context) {
           { language: 'typescriptreact' },
           { language: 'vue' },
           { language: 'svelte' },
+          { language: 'python' },
         ],
         new SnapSizeCodeActionProvider(),
       ),
@@ -75,7 +77,9 @@ function activate(context) {
         processActiveFile(ev.document);
         if (
           ev.document.fileName.endsWith('package.json') ||
-          ev.document.fileName.endsWith('package-lock.json')
+          ev.document.fileName.endsWith('package-lock.json') ||
+          ev.document.fileName.endsWith('requirements.txt') ||
+          ev.document.fileName.endsWith('pyproject.toml')
         ) {
           scanWorkspaceProject();
         }
@@ -109,6 +113,24 @@ async function processActiveFile(document) {
     const { timeout } = workspace.getConfiguration('snapsize');
     const config = { concurrent: false, maxCallTime: timeout };
     const text = document.getText();
+
+    // Python files use Python's built-in `ast` module instead of Webpack bundling
+    if (lang === Lang.PYTHON) {
+      const pyResult = analyzePythonSource(fileName, text);
+      updateFileStaticAnalysis(
+        fileName,
+        pyResult.unusedImports,
+        pyResult.memoryWarnings,
+      );
+      updateFilePackages(fileName, pyResult.imports);
+      updateDiagnosticsForFile(
+        document,
+        pyResult.unusedImports,
+        pyResult.memoryWarnings,
+        pyResult.imports,
+      );
+      return;
+    }
 
     // Run fast static AST checks (unused imports & memory inefficiency warnings)
     const unusedImports = detectUnusedImports(fileName, text, lang);
@@ -148,7 +170,12 @@ function language({ fileName, languageId }) {
   );
   const vueRegex = new RegExp(configuration.vueExtensions.join('|'));
   const svelteRegex = new RegExp(configuration.svelteExtensions.join('|'));
-  if (languageId === 'svelte' || svelteRegex.test(fileName)) {
+  const pythonRegex = new RegExp(
+    (configuration.pythonExtensions || ['\\.py$']).join('|'),
+  );
+  if (languageId === 'python' || pythonRegex.test(fileName)) {
+    return Lang.PYTHON;
+  } else if (languageId === 'svelte' || svelteRegex.test(fileName)) {
     return Lang.SVELTE;
   } else if (languageId === 'vue' || vueRegex.test(fileName)) {
     return Lang.VUE;

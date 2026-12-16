@@ -419,6 +419,66 @@ const PACKAGE_ALTERNATIVES = {
     exampleAfter: "const controller = new AbortController();",
     quickFixAvailable: false,
   },
+  // Python package recommendations
+  requests: {
+    alternative: 'httpx / urllib.request',
+    alternativeLabel: 'httpx (async-ready) or stdlib urllib.request',
+    estimatedBeforeSize: 120000,
+    estimatedBeforeGzip: 36000,
+    estimatedAfterSize: 0,
+    estimatedAfterGzip: 0,
+    whyItMatters:
+      '`requests` is synchronous-only and adds external dependency weight when simple HTTP calls can use `urllib.request` (stdlib) or modern `httpx`.',
+    solution:
+      'Use `urllib.request` for zero-dependency HTTP calls, or `httpx` if you need async/HTTP2 support.',
+    exampleBefore: "import requests\nres = requests.get('https://api.example.com')",
+    exampleAfter: "import urllib.request\nwith urllib.request.urlopen('https://api.example.com') as res: ...",
+    quickFixAvailable: false,
+  },
+  nose: {
+    alternative: 'pytest / unittest',
+    alternativeLabel: 'pytest or stdlib unittest',
+    estimatedBeforeSize: 220000,
+    estimatedBeforeGzip: 65000,
+    estimatedAfterSize: 0,
+    estimatedAfterGzip: 0,
+    whyItMatters:
+      '`nose` is unmaintained and incompatible with modern Python 3.10+ versions.',
+    solution: 'Migrate test suites to `pytest` or built-in `unittest`.',
+    exampleBefore: 'import nose',
+    exampleAfter: 'import pytest',
+    quickFixAvailable: false,
+  },
+  bs4: {
+    alternative: 'selectolax / stdlib html.parser',
+    alternativeLabel: 'selectolax or stdlib html.parser',
+    estimatedBeforeSize: 180000,
+    estimatedBeforeGzip: 54000,
+    estimatedAfterSize: 25000,
+    estimatedAfterGzip: 9000,
+    whyItMatters:
+      '`beautifulsoup4` builds a heavy Python object tree in memory for large HTML documents.',
+    solution:
+      'Use `selectolax` (Cython/Modest) for fast, low-memory HTML parsing or stdlib `html.parser` for simple extraction.',
+    exampleBefore: "from bs4 import BeautifulSoup\nsoup = BeautifulSoup(html, 'html.parser')",
+    exampleAfter: "from selectolax.parser import HTMLParser\ntree = HTMLParser(html)",
+    quickFixAvailable: false,
+  },
+  pandas: {
+    alternative: 'polars / stdlib csv',
+    alternativeLabel: 'polars or stdlib csv',
+    estimatedBeforeSize: 45000000,
+    estimatedBeforeGzip: 12000000,
+    estimatedAfterSize: 0,
+    estimatedAfterGzip: 0,
+    whyItMatters:
+      '`pandas` is a heavy dependency (~45+ MB installed) with high memory overhead for simple CSV/tabular tasks.',
+    solution:
+      'For simple CSV reading/writing, use Python stdlib `csv` (0 bytes). For large datasets, consider `polars` for lower memory usage.',
+    exampleBefore: "import pandas as pd\ndf = pd.read_csv('data.csv')",
+    exampleAfter: "import csv\nwith open('data.csv') as f: rows = list(csv.DictReader(f))",
+    quickFixAvailable: false,
+  },
 };
 
 function computeBeforeAfter(beforeSize, beforeGzip, afterSize, afterGzip, isBeforeMeasured) {
