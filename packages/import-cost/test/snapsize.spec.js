@@ -175,5 +175,21 @@ describe('SnapSize Core Analyzers', () => {
       expect(recs[0].comparison.savingsPercent).to.be.greaterThan(90);
       expect(recs[1].quickFixAvailable).to.equal(true);
     });
+
+    it('covers expanded catalog of heavy and legacy packages', () => {
+      const recs = getOptimizationRecommendations({
+        analyzedPackages: [
+          { fileName: 'a.js', name: 'moment-timezone', line: 1, size: 950000, gzip: 190000 },
+          { fileName: 'a.js', name: 'crypto-js', line: 2, size: 65000, gzip: 20000 },
+          { fileName: 'a.js', name: 'joi', line: 3, size: 145000, gzip: 42000 },
+          { fileName: 'a.js', name: 'bluebird', line: 4, size: 80000, gzip: 24000 },
+          { fileName: 'a.js', name: 'numeral', line: 5, size: 24000, gzip: 8000 },
+          { fileName: 'a.js', name: 'ora', line: 6, size: 22000, gzip: 7500 },
+        ],
+      });
+      expect(recs).to.have.lengthOf(6);
+      expect(recs.map(r => r.alternative).join(' ')).to.include('Web Crypto');
+      expect(recs.map(r => r.alternative).join(' ')).to.include('Intl.NumberFormat');
+    });
   });
 });
