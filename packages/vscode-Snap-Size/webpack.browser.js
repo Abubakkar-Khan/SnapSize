@@ -24,6 +24,7 @@ const config = {
     mainFields: ['browser', 'module', 'main'],
     extensions: ['.js'],
     alias: {
+      'import-cost': path.resolve(__dirname, '../snap-size/src/index.js'),
       'native-fs-adapter': require.resolve('./src/fs'),
       'worker-farm': false,
       'jest-worker': false,

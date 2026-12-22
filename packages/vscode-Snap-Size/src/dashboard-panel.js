@@ -32,12 +32,12 @@ function escapeHtml(str) {
 function getBarColor(bytes) {
   const kb = (bytes || 0) / 1024;
   if (kb >= 100) {
-    return 'linear-gradient(90deg, #ef4444, #f87171)';
+    return '#ef4444';
   }
   if (kb >= 50) {
-    return 'linear-gradient(90deg, #d97706, #fbbf24)';
+    return '#d97706';
   }
-  return 'linear-gradient(90deg, #059669, #34d399)';
+  return '#10b981';
 }
 
 function buildDashboardHtml(webview, summary) {
@@ -167,31 +167,30 @@ function buildDashboardHtml(webview, summary) {
       line-height: 1.5;
     }
 
-    /* Hero Header */
+    /* Header */
     .hero {
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 16px;
-      padding: 18px 22px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.10), rgba(168, 85, 247, 0.10));
+      padding: 16px 20px;
+      border-radius: var(--radius);
+      background: var(--surface);
       border: 1px solid var(--border);
-      margin-bottom: 22px;
+      margin-bottom: 20px;
     }
     .hero-left { display: flex; align-items: center; gap: 14px; }
     .logo-badge {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #0f172a, #1e293b);
-      border: 1px solid rgba(56, 189, 248, 0.4);
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 18px;
-      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.18);
     }
     .hero h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
     .meta-row { display: flex; gap: 8px; align-items: center; margin-top: 4px; font-size: 12px; color: var(--muted); }
@@ -216,11 +215,10 @@ function buildDashboardHtml(webview, summary) {
       transition: all 0.15s ease;
     }
     .btn-primary {
-      background: linear-gradient(135deg, #0284c7, #6366f1);
-      color: #fff;
-      box-shadow: 0 2px 10px rgba(56, 189, 248, 0.2);
+      background: var(--vscode-button-background, #0284c7);
+      color: var(--vscode-button-foreground, #fff);
     }
-    .btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-primary:hover { filter: brightness(1.1); }
     .btn-secondary {
       background: var(--surface);
       color: var(--fg);
@@ -363,13 +361,10 @@ function buildDashboardHtml(webview, summary) {
       width: 100%;
       height: 470px;
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 8px;
       overflow: hidden;
       position: relative;
-      background:
-        radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.08) 0%, rgba(15, 23, 42, 0.35) 70%),
-        radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px);
-      background-size: 100% 100%, 22px 22px;
+      background: rgba(15, 23, 42, 0.22);
       cursor: grab;
       user-select: none;
     }
@@ -380,12 +375,30 @@ function buildDashboardHtml(webview, summary) {
       right: 12px;
       font-size: 11px;
       color: var(--muted);
-      background: rgba(15, 23, 42, 0.7);
-      padding: 3px 9px;
+      background: rgba(15, 23, 42, 0.78);
+      padding: 3px 10px;
       border-radius: 999px;
       border: 1px solid var(--border);
       pointer-events: none;
     }
+    #dep-hover-tip {
+      position: absolute;
+      display: none;
+      pointer-events: none;
+      z-index: 20;
+      padding: 7px 11px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      color: #f8fafc;
+      font-size: 11px;
+      line-height: 1.4;
+      white-space: nowrap;
+      backdrop-filter: blur(6px);
+    }
+    .tip-title { font-weight: 700; font-size: 12px; color: #38bdf8; }
+    .tip-sub { color: #cbd5e1; font-size: 10px; margin-top: 1px; }
 
     #dep-node-info {
       margin-top: 12px;
@@ -541,6 +554,7 @@ function buildDashboardHtml(webview, summary) {
         </defs>
         <g id="dep-viewport"></g>
       </svg>
+      <div id="dep-hover-tip"></div>
       <div class="graph-hint">Drag nodes to move · Drag background to pan · Scroll to zoom</div>
     </div>
     <div id="dep-node-info">Click or drag any node to inspect its dependencies.</div>
@@ -586,6 +600,7 @@ function buildDashboardHtml(webview, summary) {
     const svg = document.getElementById('dep-graph');
     const viewport = document.getElementById('dep-viewport');
     const wrap = document.getElementById('dep-graph-wrap');
+    const tipEl = document.getElementById('dep-hover-tip');
     const infoEl = document.getElementById('dep-node-info');
     const searchInput = document.getElementById('dep-search');
     const toggleTransBtn = document.getElementById('btn-toggle-trans');
@@ -741,6 +756,19 @@ function buildDashboardHtml(webview, summary) {
 
       const ns = 'http://www.w3.org/2000/svg';
 
+      // Subtle concentric radial guide rings
+      [135, 215].forEach(radius => {
+        const ring = document.createElementNS(ns, 'circle');
+        ring.setAttribute('cx', 460);
+        ring.setAttribute('cy', 235);
+        ring.setAttribute('r', radius);
+        ring.setAttribute('fill', 'none');
+        ring.setAttribute('stroke', 'rgba(148, 163, 184, 0.10)');
+        ring.setAttribute('stroke-dasharray', '4 5');
+        ring.setAttribute('stroke-width', '1');
+        viewport.appendChild(ring);
+      });
+
       // Edges layer
       visibleEdges.forEach(e => {
         const p1 = positions.get(e.from);
@@ -793,7 +821,7 @@ function buildDashboardHtml(webview, summary) {
         if (n.isRoot || isSelected) circle.setAttribute('filter', 'url(#node-glow)');
         g.appendChild(circle);
 
-        if (n.isRoot || n.isDirect || isSelected || (query && matchesQuery) || visibleNodes.length <= 24) {
+        if (n.isRoot || n.isDirect || isSelected || hoveredNodeId === n.id || (query && matchesQuery) || visibleNodes.length <= 24) {
           const label = n.name.length > 16 ? n.name.slice(0, 14) + '..' : n.name;
           const labelW = label.length * 6.2 + 12;
           const pill = document.createElementNS(ns, 'rect');
@@ -824,16 +852,47 @@ function buildDashboardHtml(webview, summary) {
           g.style.cursor = 'grabbing';
         });
 
-        g.addEventListener('mouseenter', () => {
-          if (!draggingNodeId && !selectedNodeId) {
-            hoveredNodeId = n.id;
-            renderGraph();
+        g.addEventListener('mouseenter', ev => {
+          hoveredNodeId = n.id;
+          const outC = tree.edges.filter(e => e.from === n.id).length;
+          const inC = tree.edges.filter(e => e.to === n.id).length;
+          const kind = n.isRoot ? 'Project Root' : n.isDirect ? 'Direct Dependency' : 'Transitive Dependency';
+          tipEl.innerHTML =
+            '<div class="tip-title">' + esc(n.name) + ' <span style="color:#94a3b8;font-weight:400;">v' + esc(n.version) + '</span></div>' +
+            '<div class="tip-sub">' + kind + ' · ' + outC + ' deps · ' + inC + ' parents</div>';
+          tipEl.style.display = 'block';
+          const rect = wrap.getBoundingClientRect();
+          tipEl.style.left = Math.min(rect.width - 180, Math.max(8, ev.clientX - rect.left + 14)) + 'px';
+          tipEl.style.top = Math.min(rect.height - 54, Math.max(8, ev.clientY - rect.top - 12)) + 'px';
+          if (!draggingNodeId) {
+            edgeElements.forEach(item => {
+              const hi = item.from === n.id || item.to === n.id;
+              item.el.setAttribute('stroke', hi ? '#38bdf8' : 'rgba(148,163,184,0.32)');
+              item.el.setAttribute('stroke-width', hi ? '2.2' : '1.1');
+              item.el.setAttribute('opacity', hi ? '1' : '0.16');
+            });
+          }
+        });
+        g.addEventListener('mousemove', ev => {
+          if (tipEl.style.display === 'block') {
+            const rect = wrap.getBoundingClientRect();
+            tipEl.style.left = Math.min(rect.width - 180, Math.max(8, ev.clientX - rect.left + 14)) + 'px';
+            tipEl.style.top = Math.min(rect.height - 54, Math.max(8, ev.clientY - rect.top - 12)) + 'px';
           }
         });
         g.addEventListener('mouseleave', () => {
           if (hoveredNodeId === n.id) {
             hoveredNodeId = null;
-            renderGraph();
+          }
+          tipEl.style.display = 'none';
+          if (!draggingNodeId) {
+            const fId = selectedNodeId;
+            edgeElements.forEach(item => {
+              const hi = fId && (item.from === fId || item.to === fId);
+              item.el.setAttribute('stroke', hi ? '#38bdf8' : 'rgba(148,163,184,0.32)');
+              item.el.setAttribute('stroke-width', hi ? '2.2' : '1.1');
+              item.el.setAttribute('opacity', fId && !hi ? '0.14' : '1');
+            });
           }
         });
 
