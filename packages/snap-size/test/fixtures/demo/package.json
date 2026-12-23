@@ -1,0 +1,6 @@
+{
+  "name": "demo-project",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fixture project used by the SnapSize engine tests; source text is passed inline, only paths matter"
+}

@@ -1,1 +1,0 @@
-import hasPeer from 'haspeerdeps';

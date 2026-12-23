@@ -9,6 +9,7 @@ const {
 const fileSize = require('filesize');
 const { getSummary, onDidUpdate } = require('./state');
 const { applyFixForRecommendation } = require('./code-actions');
+const logger = require('./logger');
 
 let currentPanel = null;
 let currentFilter = null;
@@ -51,16 +52,27 @@ function renderComparison(comp) {
     <div class="compare-box">
       <div class="compare-title">Before vs. After Bundle Size Comparison</div>
       <div class="compare-row">
-        <span>Before (${comp.isBeforeMeasured ? 'measured' : 'estimated'})</span>
+        <span>Before (${
+          comp.isBeforeMeasured ? 'measured' : 'estimated'
+        })</span>
         <div class="bar-track"><div class="bar-fill before" style="width: 100%"></div></div>
-        <span>${fmt(comp.beforeSize)} <span class="muted">(gzip: ${fmt(comp.beforeGzip)})</span></span>
+        <span>${fmt(comp.beforeSize)} <span class="muted">(gzip: ${fmt(
+    comp.beforeGzip,
+  )})</span></span>
       </div>
       <div class="compare-row">
         <span>After (estimated)</span>
-        <div class="bar-track"><div class="bar-fill after" style="width: ${Math.max(2, afterPct)}%"></div></div>
-        <span>${fmt(comp.afterSize)} <span class="muted">(gzip: ${fmt(comp.afterGzip)})</span></span>
+        <div class="bar-track"><div class="bar-fill after" style="width: ${Math.max(
+          2,
+          afterPct,
+        )}%"></div></div>
+        <span>${fmt(comp.afterSize)} <span class="muted">(gzip: ${fmt(
+    comp.afterGzip,
+  )})</span></span>
       </div>
-      <div class="savings">Estimated Reduction: <strong>~${fmt(comp.savingsBytes)} (${comp.savingsPercent}%)</strong></div>
+      <div class="savings">Estimated Reduction: <strong>~${fmt(
+        comp.savingsBytes,
+      )} (${comp.savingsPercent}%)</strong></div>
     </div>
   `;
 }
@@ -90,18 +102,26 @@ function buildOptimizationHtml(recommendations, filter) {
           <div class="card-header">
             <div>
               <span class="badge">${escapeHtml(rec.category)}</span>
-              ${rec.isApproximate ? '<span class="badge badge-warn">static heuristic</span>' : ''}
+              ${
+                rec.isApproximate
+                  ? '<span class="badge badge-warn">static heuristic</span>'
+                  : ''
+              }
               <h3>${escapeHtml(rec.title)}</h3>
             </div>
             <div class="card-actions">
               ${
                 rec.fileName
-                  ? `<button class="btn-secondary" data-action="goto" data-id="${escapeHtml(rec.id)}">Go to Line ${rec.line || 1}</button>`
+                  ? `<button class="btn-secondary" data-action="goto" data-id="${escapeHtml(
+                      rec.id,
+                    )}">Go to Line ${rec.line || 1}</button>`
                   : ''
               }
               ${
                 rec.quickFixAvailable
-                  ? `<button class="btn-primary" data-action="fix" data-id="${escapeHtml(rec.id)}">Apply Safe Fix</button>`
+                  ? `<button class="btn-primary" data-action="fix" data-id="${escapeHtml(
+                      rec.id,
+                    )}">Apply Safe Fix</button>`
                   : ''
               }
             </div>
@@ -120,8 +140,12 @@ function buildOptimizationHtml(recommendations, filter) {
           ${
             rec.exampleBefore && rec.exampleAfter
               ? `<div class="code-grid">
-                  <div><div class="code-label">Before</div><pre>${escapeHtml(rec.exampleBefore)}</pre></div>
-                  <div><div class="code-label">After</div><pre>${escapeHtml(rec.exampleAfter)}</pre></div>
+                  <div><div class="code-label">Before</div><pre>${escapeHtml(
+                    rec.exampleBefore,
+                  )}</pre></div>
+                  <div><div class="code-label">After</div><pre>${escapeHtml(
+                    rec.exampleAfter,
+                  )}</pre></div>
                 </div>`
               : ''
           }
@@ -251,7 +275,13 @@ function buildOptimizationHtml(recommendations, filter) {
   <div class="header">
     <h1>SnapSize — Optimization Panel</h1>
     <div>
-      ${filter ? '<button class="btn-secondary" id="btn-show-all">Show All (' + recommendations.length + ')</button>' : ''}
+      ${
+        filter
+          ? '<button class="btn-secondary" id="btn-show-all">Show All (' +
+            recommendations.length +
+            ')</button>'
+          : ''
+      }
     </div>
   </div>
   ${cardsHtml}
@@ -316,12 +346,10 @@ function openOptimizationPanel(filter = null) {
       if (rec) {
         const ok = await applyFixForRecommendation(rec);
         if (ok) {
-          window.showInformationMessage(`SnapSize: Applied fix — ${rec.title}`);
+          logger.log(`Applied fix: ${rec.title}`);
           commands.executeCommand('snapsize.rescanProject');
         } else {
-          window.showWarningMessage(
-            'SnapSize: Could not automatically apply this fix.',
-          );
+          logger.log('Could not automatically apply this fix.');
         }
       }
     } else if (msg.command === 'goto') {

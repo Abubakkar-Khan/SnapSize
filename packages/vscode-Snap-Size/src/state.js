@@ -1,5 +1,8 @@
 const { EventEmitter } = require('vscode');
-const { getOptimizationRecommendations } = require('import-cost');
+const {
+  getOptimizationRecommendations,
+  sumPotentialSavings,
+} = require('snap-size');
 
 const onDidUpdateEmitter = new EventEmitter();
 
@@ -39,6 +42,34 @@ function recomputeRecommendations() {
 
 function updateFilePackages(fileName, packages) {
   state.packagesByFile.set(fileName, packages || []);
+  recomputeRecommendations();
+  onDidUpdateEmitter.fire();
+}
+
+// Merge one finished measurement into a file's package list so the dashboard
+// can update live as each package finishes instead of waiting for the whole
+// file to complete.
+function updateFilePackage(fileName, packageInfo) {
+  if (!packageInfo) {
+    return;
+  }
+  const current = state.packagesByFile.get(fileName) || [];
+  let replaced = false;
+  const next = current.map(pkg => {
+    if (
+      pkg.line === packageInfo.line &&
+      pkg.name === packageInfo.name &&
+      pkg.string === packageInfo.string
+    ) {
+      replaced = true;
+      return packageInfo;
+    }
+    return pkg;
+  });
+  if (!replaced) {
+    next.push(packageInfo);
+  }
+  state.packagesByFile.set(fileName, next);
   recomputeRecommendations();
   onDidUpdateEmitter.fire();
 }
@@ -92,9 +123,10 @@ function getSummary() {
   const memoryWarnings = [];
   state.memoryWarningsByFile.forEach(list => memoryWarnings.push(...list));
 
-  const potentialSavingsBytes = state.recommendations.reduce((sum, rec) => {
-    return sum + (rec.comparison ? rec.comparison.savingsBytes || 0 : 0);
-  }, 0);
+  const potentialSavingsBytes = sumPotentialSavings(
+    state.recommendations,
+    totalSize,
+  );
 
   return {
     totalSize,
@@ -114,6 +146,7 @@ module.exports = {
   state,
   onDidUpdate: onDidUpdateEmitter.event,
   updateFilePackages,
+  updateFilePackage,
   updateFileStaticAnalysis,
   updateProjectAnalysis,
   getSummary,

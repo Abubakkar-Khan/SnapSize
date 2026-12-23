@@ -1,66 +1,57 @@
-const cheerio = require('cheerio');
-const { getPackages: getPackagesFromJS, parse } = require('./babel-parser.js');
-const { Lang } = require('./langs.js');
+// SnapSize core — analysis facade.
+// Copyright (c) 2026 Abubakkar Khan. MIT licensed.
+//
+// Thin, stable entry point shared by the static analyzers (unused-import
+// detection, memory warnings) and the measurement pipeline. Python files
+// are routed to the Python analyzer, which talks to Python's own `ast`
+// module instead of Babel.
+
 const { analyzePythonSource } = require('./python-ast-bridge.js');
-
-function extractScriptFromHtml(html) {
-  try {
-    const $ = cheerio.load(html);
-    const code = $('script').html();
-    return code;
-  } catch (e) {
-    console.error(`ERR`, e);
-    return '';
-  }
-}
-
-function getScriptTagLineNumber(html) {
-  const splitted = html.split('\n');
-  for (let i = 0; i < splitted.length; i++) {
-    if (/<script/.test(splitted[i])) {
-      return i;
-    }
-  }
-  return 0;
-}
+const {
+  scanImports,
+  parseScript,
+  extractScriptBlock,
+} = require('./scanner.js');
+const { Lang, isJsFamily, isTemplateFamily } = require('./langs.js');
 
 function getPackages(fileName, source, language) {
-  if ([Lang.SVELTE, Lang.VUE].some(l => l === language)) {
-    const scriptSource = extractScriptFromHtml(source);
-    const scriptLine = getScriptTagLineNumber(source);
-    return getPackagesFromJS(
-      fileName,
-      scriptSource,
-      Lang.TYPESCRIPT,
-      scriptLine,
-    );
-  } else if ([Lang.TYPESCRIPT, Lang.JAVASCRIPT].some(l => l === language)) {
-    return getPackagesFromJS(fileName, source, language);
-  } else if (language === Lang.PYTHON) {
+  if (language === Lang.PYTHON) {
     return analyzePythonSource(fileName, source).imports;
-  } else {
-    return [];
   }
+  return scanImports(fileName, source, language);
 }
 
+// Returns { ast, lineOffset } for the JS family and component templates,
+// or null for languages the Babel-based analyzers cannot read.
 function parseSource(source, language) {
-  if ([Lang.SVELTE, Lang.VUE].some(l => l === language)) {
-    const scriptSource = extractScriptFromHtml(source) || '';
-    const lineOffset = getScriptTagLineNumber(source);
+  if (isTemplateFamily(language)) {
+    // Prefer the script block that actually contains import/export code.
+    const blocks =
+      typeof extractScriptBlock === 'function'
+        ? [extractScriptBlock(source)] // compat (wrapper returns first block)
+        : [];
+    // Try to detect script setup/second block via regex when wrapper only returns first.
+    const re = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+    let match;
+    const all = [];
+    while ((match = re.exec(source))) {
+      const lineOffset = source.slice(0, match.index).split('\n').length - 1;
+      all.push({ body: match[1] || '', lineOffset });
+    }
+    const candidates = all.length > 0 ? all : blocks;
+    const picked = candidates.find(b =>
+      /\b(import|require|export)\b/.test(b.body),
+    ) ||
+      candidates[0] || { body: '', lineOffset: 0 };
     return {
-      ast: parse(scriptSource, Lang.TYPESCRIPT),
-      lineOffset,
+      ast: parseScript(picked.body, Lang.TYPESCRIPT),
+      lineOffset: picked.lineOffset,
     };
-  } else if ([Lang.TYPESCRIPT, Lang.JAVASCRIPT].some(l => l === language)) {
-    return {
-      ast: parse(source, language),
-      lineOffset: 0,
-    };
+  }
+  if (isJsFamily(language)) {
+    return { ast: parseScript(source, language), lineOffset: 0 };
   }
   return null;
 }
 
-module.exports = {
-  getPackages,
-  parseSource,
-};
+module.exports = { getPackages, parseSource };

@@ -10,7 +10,8 @@ const {
   analyzePackageLock,
   analyzePythonSource,
   analyzePythonProject,
-} = require('import-cost');
+  measureImports,
+} = require('snap-size');
 const {
   updateFilePackages,
   updateFileStaticAnalysis,
@@ -40,9 +41,65 @@ function inferLanguage(fsPath) {
 async function readTextUri(uri) {
   try {
     const raw = await workspace.fs.readFile(uri);
-    return Buffer.from(raw).toString('utf8');
+    const text = Buffer.from(raw).toString('utf8');
+    return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   } catch (e) {
     return null;
+  }
+}
+
+let workspaceMeasureGeneration = 0;
+
+function isOpenDocument(fileName) {
+  return workspace.textDocuments.some(doc => doc.fileName === fileName);
+}
+
+// Measure workspace files in the background, one file at a time, so the
+// dashboard fills with package sizes without competing with the live editor
+// pipeline. Open documents are left to extension.js's active-editor pipeline.
+async function measureFilesInBackground(files, generation) {
+  for (const file of files) {
+    if (generation !== workspaceMeasureGeneration) {
+      return;
+    }
+    if (isOpenDocument(file.fileName)) {
+      continue;
+    }
+    await new Promise(resolve => {
+      let finished = false;
+      const finish = () => {
+        if (!finished) {
+          finished = true;
+          resolve();
+        }
+      };
+      try {
+        const job = measureImports(file.fileName, file.text, file.lang, {
+          concurrency: 2,
+          timeoutMs: 20000,
+        });
+        job.on('complete', packages => {
+          if (
+            generation === workspaceMeasureGeneration &&
+            !isOpenDocument(file.fileName)
+          ) {
+            updateFilePackages(file.fileName, packages || []);
+          }
+          finish();
+        });
+        job.on('failed', error => {
+          logger.log(
+            `SnapSize background measurement failed for ${file.fileName}: ${error}`,
+          );
+          finish();
+        });
+      } catch (error) {
+        logger.log(
+          `SnapSize background measurement failed for ${file.fileName}: ${error}`,
+        );
+        finish();
+      }
+    });
   }
 }
 
@@ -147,7 +204,7 @@ async function resolveManifestFolder(rootFolder, patterns) {
   };
 }
 
-async function scanPythonWorkspace(projectUri, rootFolderName) {
+async function scanPythonWorkspace(projectUri, rootFolderName, generation) {
   const reqUris = await workspace.findFiles(
     new RelativePattern(projectUri, 'requirements*.txt'),
     '{**/venv/**,**/.venv/**,**/.git/**}',
@@ -181,6 +238,7 @@ async function scanPythonWorkspace(projectUri, rootFolderName) {
   );
 
   const usedImports = new Set();
+  const filesToMeasure = [];
 
   for (const fileUri of pyFiles) {
     try {
@@ -200,7 +258,11 @@ async function scanPythonWorkspace(projectUri, rootFolderName) {
         res.memoryWarnings,
       );
       if (res.imports.length > 0) {
-        updateFilePackages(fileUri.fsPath, res.imports);
+        filesToMeasure.push({
+          fileName: fileUri.fsPath,
+          lang: Lang.PYTHON,
+          text,
+        });
       }
     } catch (err) {
       // Ignore individual unparseable Python files
@@ -224,6 +286,7 @@ async function scanPythonWorkspace(projectUri, rootFolderName) {
     dependencyTree: pyResult.dependencyTree,
     totalInstalled: pyResult.totalInstalled,
   });
+  void measureFilesInBackground(filesToMeasure, generation);
 }
 
 async function scanWorkspaceProject() {
@@ -233,6 +296,7 @@ async function scanWorkspaceProject() {
   }
 
   const rootFolder = folders[0];
+  const generation = ++workspaceMeasureGeneration;
   try {
     const resolved = await resolveManifestFolder(rootFolder, [
       'package.json',
@@ -251,7 +315,7 @@ async function scanWorkspaceProject() {
       (!resolved && activeIsPython)
     ) {
       const pyUri = resolved ? resolved.uri : rootFolder.uri;
-      await scanPythonWorkspace(pyUri, rootFolder.name);
+      await scanPythonWorkspace(pyUri, rootFolder.name, generation);
       return;
     }
 
@@ -263,7 +327,7 @@ async function scanWorkspaceProject() {
         1,
       );
       if (anyPy.length > 0) {
-        await scanPythonWorkspace(rootFolder.uri, rootFolder.name);
+        await scanPythonWorkspace(rootFolder.uri, rootFolder.name, generation);
         return;
       }
     }
@@ -294,6 +358,7 @@ async function scanWorkspaceProject() {
     );
 
     const usedImports = new Set();
+    const filesToMeasure = [];
 
     for (const fileUri of sourceFiles) {
       const lang = inferLanguage(fileUri.fsPath);
@@ -312,6 +377,13 @@ async function scanWorkspaceProject() {
             usedImports.add(p.name);
           }
         });
+        if (pkgs.length > 0) {
+          filesToMeasure.push({
+            fileName: fileUri.fsPath,
+            lang,
+            text,
+          });
+        }
 
         const unused = detectUnusedImports(fileUri.fsPath, text, lang);
         const memory = detectMemoryInefficiencies(fileUri.fsPath, text, lang);
@@ -321,10 +393,7 @@ async function scanWorkspaceProject() {
       }
     }
 
-    const pkgResult = analyzePackageJson(
-      packageJson,
-      Array.from(usedImports),
-    );
+    const pkgResult = analyzePackageJson(packageJson, Array.from(usedImports));
     const lockResult = analyzePackageLock(lockfile, packageJson);
 
     const dependencyTree =
@@ -341,6 +410,7 @@ async function scanWorkspaceProject() {
       dependencyTree,
       totalInstalled: lockResult.totalInstalled,
     });
+    void measureFilesInBackground(filesToMeasure, generation);
   } catch (e) {
     logger.log(`SnapSize workspace scan error: ${e}`);
   }

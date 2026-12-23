@@ -5,7 +5,7 @@ const { normalizePackageName } = require('./dependency-analyzer.js');
  * Sizes are in bytes (approximate minified / gzipped baselines for comparison).
  */
 const PACKAGE_ALTERNATIVES = {
-  moment: {
+  'moment': {
     alternative: 'dayjs',
     alternativeLabel: 'Day.js (or date-fns)',
     estimatedBeforeSize: 290000,
@@ -16,7 +16,8 @@ const PACKAGE_ALTERNATIVES = {
       'Moment.js is a large legacy library (~290 KB minified) that bundles all locales by default and is not tree-shakeable.',
     solution:
       "Replace 'moment' with 'dayjs' (nearly identical API, ~2.9 KB gzipped) or 'date-fns' for tree-shakeable date utilities.",
-    exampleBefore: "import moment from 'moment';\nmoment().format('YYYY-MM-DD');",
+    exampleBefore:
+      "import moment from 'moment';\nmoment().format('YYYY-MM-DD');",
     exampleAfter: "import dayjs from 'dayjs';\ndayjs().format('YYYY-MM-DD');",
     quickFixAvailable: false,
   },
@@ -31,11 +32,13 @@ const PACKAGE_ALTERNATIVES = {
       'moment-timezone bundles massive IANA timezone data tables (~950 KB minified) into your application.',
     solution:
       'Use native `Intl.DateTimeFormat` with `timeZone` (0 KB) or `dayjs` with its lightweight `timezone` plugin.',
-    exampleBefore: "import moment from 'moment-timezone';\nmoment.tz('2026-01-01', 'America/New_York');",
-    exampleAfter: "new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York' }).format(new Date());",
+    exampleBefore:
+      "import moment from 'moment-timezone';\nmoment.tz('2026-01-01', 'America/New_York');",
+    exampleAfter:
+      "new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York' }).format(new Date());",
     quickFixAvailable: false,
   },
-  lodash: {
+  'lodash': {
     alternative: 'lodash/<fn> or lodash-es',
     alternativeLabel: 'Cherry-picked lodash/<fn> or lodash-es',
     estimatedBeforeSize: 72000,
@@ -51,7 +54,7 @@ const PACKAGE_ALTERNATIVES = {
     quickFixAvailable: true,
     fixType: 'cherry-pick-lodash',
   },
-  underscore: {
+  'underscore': {
     alternative: 'Native ES6+ / lodash-es',
     alternativeLabel: 'Native ES6+ methods',
     estimatedBeforeSize: 20000,
@@ -66,7 +69,7 @@ const PACKAGE_ALTERNATIVES = {
     exampleAfter: '[...new Set(items)];',
     quickFixAvailable: false,
   },
-  ramda: {
+  'ramda': {
     alternative: 'remeda / Native ES6+',
     alternativeLabel: 'Native ES6+ or remeda',
     estimatedBeforeSize: 55000,
@@ -81,7 +84,7 @@ const PACKAGE_ALTERNATIVES = {
     exampleAfter: '[...new Set(items)];',
     quickFixAvailable: false,
   },
-  axios: {
+  'axios': {
     alternative: 'fetch / ky',
     alternativeLabel: 'Native fetch() or ky',
     estimatedBeforeSize: 32000,
@@ -92,8 +95,10 @@ const PACKAGE_ALTERNATIVES = {
       'Axios adds ~12 KB gzipped to your bundle for HTTP requests that modern browsers and Node.js 18+ support natively via fetch().',
     solution:
       'Use the built-in `fetch()` API (0 KB bundle cost), or `ky` (~3 KB gzipped) if you need retries and JSON helpers.',
-    exampleBefore: "import axios from 'axios';\nconst { data } = await axios.get('/api/items');",
-    exampleAfter: "const res = await fetch('/api/items');\nconst data = await res.json();",
+    exampleBefore:
+      "import axios from 'axios';\nconst { data } = await axios.get('/api/items');",
+    exampleAfter:
+      "const res = await fetch('/api/items');\nconst data = await res.json();",
     quickFixAvailable: false,
   },
   'node-fetch': {
@@ -138,7 +143,7 @@ const PACKAGE_ALTERNATIVES = {
     exampleAfter: '// Use global fetch() directly',
     quickFixAvailable: false,
   },
-  request: {
+  'request': {
     alternative: 'Native fetch() / undici',
     alternativeLabel: 'Native fetch() or undici',
     estimatedBeforeSize: 180000,
@@ -152,7 +157,7 @@ const PACKAGE_ALTERNATIVES = {
     exampleAfter: "const res = await fetch('https://example.com');",
     quickFixAvailable: false,
   },
-  superagent: {
+  'superagent': {
     alternative: 'Native fetch() / ky',
     alternativeLabel: 'Native fetch() or ky',
     estimatedBeforeSize: 45000,
@@ -166,7 +171,7 @@ const PACKAGE_ALTERNATIVES = {
     exampleAfter: "const data = await fetch('/api').then(r => r.json());",
     quickFixAvailable: false,
   },
-  jquery: {
+  'jquery': {
     alternative: 'Native DOM APIs',
     alternativeLabel: 'Native DOM APIs (querySelector / fetch)',
     estimatedBeforeSize: 88000,
@@ -178,10 +183,11 @@ const PACKAGE_ALTERNATIVES = {
     solution:
       'Use `document.querySelector()`, `classList`, `addEventListener()`, and `fetch()` directly.',
     exampleBefore: "import $ from 'jquery';\n$('.btn').on('click', handler);",
-    exampleAfter: "document.querySelectorAll('.btn').forEach(el => el.addEventListener('click', handler));",
+    exampleAfter:
+      "document.querySelectorAll('.btn').forEach(el => el.addEventListener('click', handler));",
     quickFixAvailable: false,
   },
-  classnames: {
+  'classnames': {
     alternative: 'clsx',
     alternativeLabel: 'clsx',
     estimatedBeforeSize: 1500,
@@ -195,7 +201,7 @@ const PACKAGE_ALTERNATIVES = {
     exampleAfter: "import clsx from 'clsx';",
     quickFixAvailable: false,
   },
-  uuid: {
+  'uuid': {
     alternative: 'crypto.randomUUID()',
     alternativeLabel: 'Native crypto.randomUUID()',
     estimatedBeforeSize: 11000,
@@ -209,7 +215,7 @@ const PACKAGE_ALTERNATIVES = {
     exampleAfter: 'const id = crypto.randomUUID();',
     quickFixAvailable: false,
   },
-  shortid: {
+  'shortid': {
     alternative: 'crypto.randomUUID() / nanoid',
     alternativeLabel: 'crypto.randomUUID() or nanoid',
     estimatedBeforeSize: 16000,
@@ -219,11 +225,12 @@ const PACKAGE_ALTERNATIVES = {
     whyItMatters:
       '`shortid` is deprecated due to collision risks and adds unnecessary bundle weight.',
     solution: 'Use `crypto.randomUUID()` (0 KB) or `nanoid` (~130 B).',
-    exampleBefore: "import shortid from 'shortid';\nconst id = shortid.generate();",
+    exampleBefore:
+      "import shortid from 'shortid';\nconst id = shortid.generate();",
     exampleAfter: 'const id = crypto.randomUUID();',
     quickFixAvailable: false,
   },
-  chalk: {
+  'chalk': {
     alternative: 'picocolors',
     alternativeLabel: 'picocolors',
     estimatedBeforeSize: 14000,
@@ -233,11 +240,13 @@ const PACKAGE_ALTERNATIVES = {
     whyItMatters:
       '`picocolors` is ~4x smaller than `chalk` with zero dependencies and faster startup.',
     solution: "Replace 'chalk' with 'picocolors' for terminal colors.",
-    exampleBefore: "import chalk from 'chalk';\nconsole.log(chalk.green('Done'));",
-    exampleAfter: "import pc from 'picocolors';\nconsole.log(pc.green('Done'));",
+    exampleBefore:
+      "import chalk from 'chalk';\nconsole.log(chalk.green('Done'));",
+    exampleAfter:
+      "import pc from 'picocolors';\nconsole.log(pc.green('Done'));",
     quickFixAvailable: false,
   },
-  colors: {
+  'colors': {
     alternative: 'picocolors',
     alternativeLabel: 'picocolors',
     estimatedBeforeSize: 18000,
@@ -246,12 +255,14 @@ const PACKAGE_ALTERNATIVES = {
     estimatedAfterGzip: 1100,
     whyItMatters:
       '`colors` mutates `String.prototype` and is much heavier than `picocolors`.',
-    solution: 'Switch to `picocolors` (~1.1 KB gzipped, zero prototype mutation).',
+    solution:
+      'Switch to `picocolors` (~1.1 KB gzipped, zero prototype mutation).',
     exampleBefore: "import 'colors';\nconsole.log('Done'.green);",
-    exampleAfter: "import pc from 'picocolors';\nconsole.log(pc.green('Done'));",
+    exampleAfter:
+      "import pc from 'picocolors';\nconsole.log(pc.green('Done'));",
     quickFixAvailable: false,
   },
-  ora: {
+  'ora': {
     alternative: 'nanospinner',
     alternativeLabel: 'nanospinner',
     estimatedBeforeSize: 22000,
@@ -261,11 +272,13 @@ const PACKAGE_ALTERNATIVES = {
     whyItMatters:
       '`ora` pulls in several transitive dependencies; `nanospinner` provides a similar spinner API at a fraction of the size.',
     solution: 'Replace `ora` with `nanospinner` for lightweight CLI spinners.',
-    exampleBefore: "import ora from 'ora';\nconst spinner = ora('Loading').start();",
-    exampleAfter: "import { createSpinner } from 'nanospinner';\nconst spinner = createSpinner('Loading').start();",
+    exampleBefore:
+      "import ora from 'ora';\nconst spinner = ora('Loading').start();",
+    exampleAfter:
+      "import { createSpinner } from 'nanospinner';\nconst spinner = createSpinner('Loading').start();",
     quickFixAvailable: false,
   },
-  numeral: {
+  'numeral': {
     alternative: 'Intl.NumberFormat',
     alternativeLabel: 'Native Intl.NumberFormat',
     estimatedBeforeSize: 24000,
@@ -275,8 +288,10 @@ const PACKAGE_ALTERNATIVES = {
     whyItMatters:
       'All modern browsers and Node.js support `Intl.NumberFormat` natively for currency, percentage, and compact number formatting.',
     solution: 'Use `new Intl.NumberFormat(...)` (0 KB bundle cost).',
-    exampleBefore: "import numeral from 'numeral';\nnumeral(1234.5).format('$0,0.00');",
-    exampleAfter: "new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(1234.5);",
+    exampleBefore:
+      "import numeral from 'numeral';\nnumeral(1234.5).format('$0,0.00');",
+    exampleAfter:
+      "new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(1234.5);",
     quickFixAvailable: false,
   },
   'crypto-js': {
@@ -290,10 +305,11 @@ const PACKAGE_ALTERNATIVES = {
       '`crypto-js` is unmaintained and bundles software crypto implementations that browsers and Node.js provide natively in hardware-accelerated APIs.',
     solution: 'Use `crypto.subtle` (Web Crypto API) or `node:crypto` (0 KB).',
     exampleBefore: "import CryptoJS from 'crypto-js';",
-    exampleAfter: "await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));",
+    exampleAfter:
+      "await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));",
     quickFixAvailable: false,
   },
-  bluebird: {
+  'bluebird': {
     alternative: 'Native Promise',
     alternativeLabel: 'Native Promise + async/await',
     estimatedBeforeSize: 80000,
@@ -307,7 +323,7 @@ const PACKAGE_ALTERNATIVES = {
     exampleAfter: '// Use built-in Promise and async/await',
     quickFixAvailable: false,
   },
-  joi: {
+  'joi': {
     alternative: 'valibot / zod',
     alternativeLabel: 'valibot or zod',
     estimatedBeforeSize: 145000,
@@ -316,12 +332,13 @@ const PACKAGE_ALTERNATIVES = {
     estimatedAfterGzip: 1800,
     whyItMatters:
       'Joi is designed for Node.js servers and adds ~145 KB minified if bundled into frontend code.',
-    solution: 'Use `valibot` (~1.8 KB gzipped, tree-shakeable) or `zod` for client/full-stack schema validation.',
+    solution:
+      'Use `valibot` (~1.8 KB gzipped, tree-shakeable) or `zod` for client/full-stack schema validation.',
     exampleBefore: "import Joi from 'joi';",
     exampleAfter: "import * as v from 'valibot';",
     quickFixAvailable: false,
   },
-  yup: {
+  'yup': {
     alternative: 'valibot',
     alternativeLabel: 'valibot',
     estimatedBeforeSize: 42000,
@@ -335,7 +352,7 @@ const PACKAGE_ALTERNATIVES = {
     exampleAfter: "import * as v from 'valibot';",
     quickFixAvailable: false,
   },
-  validator: {
+  'validator': {
     alternative: 'Native URL / Regex / valibot',
     alternativeLabel: 'Native APIs or valibot',
     estimatedBeforeSize: 58000,
@@ -344,7 +361,8 @@ const PACKAGE_ALTERNATIVES = {
     estimatedAfterGzip: 800,
     whyItMatters:
       'Importing the full `validator` package pulls in dozens of string validators you may not use.',
-    solution: 'Use `new URL()` for URL checks, simple regexes, or cherry-picked `validator/lib/<fn>`.',
+    solution:
+      'Use `new URL()` for URL checks, simple regexes, or cherry-picked `validator/lib/<fn>`.',
     exampleBefore: "import validator from 'validator';\nvalidator.isURL(str);",
     exampleAfter: 'try { new URL(str); } catch { /* invalid */ }',
     quickFixAvailable: false,
@@ -363,7 +381,7 @@ const PACKAGE_ALTERNATIVES = {
     exampleAfter: 'const parsed = new URL(url);',
     quickFixAvailable: false,
   },
-  querystring: {
+  'querystring': {
     alternative: 'URLSearchParams',
     alternativeLabel: 'Built-in URLSearchParams',
     estimatedBeforeSize: 6000,
@@ -377,7 +395,7 @@ const PACKAGE_ALTERNATIVES = {
     exampleAfter: 'new URLSearchParams({ a: 1 }).toString();',
     quickFixAvailable: false,
   },
-  deepmerge: {
+  'deepmerge': {
     alternative: 'structuredClone / Object spread',
     alternativeLabel: 'Native structuredClone() / spread',
     estimatedBeforeSize: 7000,
@@ -386,12 +404,13 @@ const PACKAGE_ALTERNATIVES = {
     estimatedAfterGzip: 0,
     whyItMatters:
       'For shallow merges or deep cloning, modern JS provides `{ ...a, ...b }` and `structuredClone()` natively.',
-    solution: 'Use `structuredClone(obj)` for deep clones or object spread for shallow merges.',
+    solution:
+      'Use `structuredClone(obj)` for deep clones or object spread for shallow merges.',
     exampleBefore: "import merge from 'deepmerge';",
     exampleAfter: 'const copy = structuredClone(obj);',
     quickFixAvailable: false,
   },
-  eventemitter3: {
+  'eventemitter3': {
     alternative: 'mitt / EventTarget',
     alternativeLabel: 'mitt (~200B) or EventTarget',
     estimatedBeforeSize: 8000,
@@ -405,7 +424,7 @@ const PACKAGE_ALTERNATIVES = {
     exampleAfter: "import mitt from 'mitt';\nconst emitter = mitt();",
     quickFixAvailable: false,
   },
-  rxjs: {
+  'rxjs': {
     alternative: 'Targeted rxjs imports / AbortController',
     alternativeLabel: 'Native EventTarget / AbortController',
     estimatedBeforeSize: 95000,
@@ -414,13 +433,14 @@ const PACKAGE_ALTERNATIVES = {
     estimatedAfterGzip: 0,
     whyItMatters:
       'Importing broad RxJS utilities for simple async or event flows adds substantial bundle weight.',
-    solution: 'For simple cancellation or events, use native `AbortController` and `EventTarget`, or ensure strict tree-shaking.',
+    solution:
+      'For simple cancellation or events, use native `AbortController` and `EventTarget`, or ensure strict tree-shaking.',
     exampleBefore: "import { fromEvent } from 'rxjs';",
-    exampleAfter: "const controller = new AbortController();",
+    exampleAfter: 'const controller = new AbortController();',
     quickFixAvailable: false,
   },
   // Python package recommendations
-  requests: {
+  'requests': {
     alternative: 'httpx / urllib.request',
     alternativeLabel: 'httpx (async-ready) or stdlib urllib.request',
     estimatedBeforeSize: 120000,
@@ -431,11 +451,13 @@ const PACKAGE_ALTERNATIVES = {
       '`requests` is synchronous-only and adds external dependency weight when simple HTTP calls can use `urllib.request` (stdlib) or modern `httpx`.',
     solution:
       'Use `urllib.request` for zero-dependency HTTP calls, or `httpx` if you need async/HTTP2 support.',
-    exampleBefore: "import requests\nres = requests.get('https://api.example.com')",
-    exampleAfter: "import urllib.request\nwith urllib.request.urlopen('https://api.example.com') as res: ...",
+    exampleBefore:
+      "import requests\nres = requests.get('https://api.example.com')",
+    exampleAfter:
+      "import urllib.request\nwith urllib.request.urlopen('https://api.example.com') as res: ...",
     quickFixAvailable: false,
   },
-  nose: {
+  'nose': {
     alternative: 'pytest / unittest',
     alternativeLabel: 'pytest or stdlib unittest',
     estimatedBeforeSize: 220000,
@@ -449,7 +471,7 @@ const PACKAGE_ALTERNATIVES = {
     exampleAfter: 'import pytest',
     quickFixAvailable: false,
   },
-  bs4: {
+  'bs4': {
     alternative: 'selectolax / stdlib html.parser',
     alternativeLabel: 'selectolax or stdlib html.parser',
     estimatedBeforeSize: 180000,
@@ -460,11 +482,13 @@ const PACKAGE_ALTERNATIVES = {
       '`beautifulsoup4` builds a heavy Python object tree in memory for large HTML documents.',
     solution:
       'Use `selectolax` (Cython/Modest) for fast, low-memory HTML parsing or stdlib `html.parser` for simple extraction.',
-    exampleBefore: "from bs4 import BeautifulSoup\nsoup = BeautifulSoup(html, 'html.parser')",
-    exampleAfter: "from selectolax.parser import HTMLParser\ntree = HTMLParser(html)",
+    exampleBefore:
+      "from bs4 import BeautifulSoup\nsoup = BeautifulSoup(html, 'html.parser')",
+    exampleAfter:
+      'from selectolax.parser import HTMLParser\ntree = HTMLParser(html)',
     quickFixAvailable: false,
   },
-  pandas: {
+  'pandas': {
     alternative: 'polars / stdlib csv',
     alternativeLabel: 'polars or stdlib csv',
     estimatedBeforeSize: 45000000,
@@ -476,10 +500,11 @@ const PACKAGE_ALTERNATIVES = {
     solution:
       'For simple CSV reading/writing, use Python stdlib `csv` (0 bytes). For large datasets, consider `polars` for lower memory usage.',
     exampleBefore: "import pandas as pd\ndf = pd.read_csv('data.csv')",
-    exampleAfter: "import csv\nwith open('data.csv') as f: rows = list(csv.DictReader(f))",
+    exampleAfter:
+      "import csv\nwith open('data.csv') as f: rows = list(csv.DictReader(f))",
     quickFixAvailable: false,
   },
-  pytz: {
+  'pytz': {
     alternative: 'zoneinfo (Python 3.9+ stdlib)',
     alternativeLabel: 'stdlib zoneinfo',
     estimatedBeforeSize: 900000,
@@ -491,10 +516,11 @@ const PACKAGE_ALTERNATIVES = {
     solution:
       'Use Python 3.9+ built-in `zoneinfo.ZoneInfo` (0 bytes external dependency).',
     exampleBefore: "import pytz\ntz = pytz.timezone('America/New_York')",
-    exampleAfter: "from zoneinfo import ZoneInfo\ntz = ZoneInfo('America/New_York')",
+    exampleAfter:
+      "from zoneinfo import ZoneInfo\ntz = ZoneInfo('America/New_York')",
     quickFixAvailable: false,
   },
-  six: {
+  'six': {
     alternative: 'Native Python 3',
     alternativeLabel: 'Native Python 3 syntax',
     estimatedBeforeSize: 34000,
@@ -518,11 +544,12 @@ const PACKAGE_ALTERNATIVES = {
     whyItMatters:
       'Express 4.16+ includes `express.json()` and `express.urlencoded()` built in, making `body-parser` redundant.',
     solution: 'Replace `bodyParser.json()` with `express.json()`.',
-    exampleBefore: "import bodyParser from 'body-parser';\napp.use(bodyParser.json());",
+    exampleBefore:
+      "import bodyParser from 'body-parser';\napp.use(bodyParser.json());",
     exampleAfter: 'app.use(express.json());',
     quickFixAvailable: false,
   },
-  mkdirp: {
+  'mkdirp': {
     alternative: 'fs.mkdir({ recursive: true })',
     alternativeLabel: 'Native fs.mkdir({ recursive: true })',
     estimatedBeforeSize: 12000,
@@ -531,12 +558,15 @@ const PACKAGE_ALTERNATIVES = {
     estimatedAfterGzip: 0,
     whyItMatters:
       'Node.js 10.12+ supports recursive directory creation natively in `fs` / `fs/promises`.',
-    solution: "Use `fs.mkdirSync(dir, { recursive: true })` or `await fs.promises.mkdir(dir, { recursive: true })`.",
-    exampleBefore: "import mkdirp from 'mkdirp';\nawait mkdirp('./dist/assets');",
-    exampleAfter: "import { mkdir } from 'node:fs/promises';\nawait mkdir('./dist/assets', { recursive: true });",
+    solution:
+      'Use `fs.mkdirSync(dir, { recursive: true })` or `await fs.promises.mkdir(dir, { recursive: true })`.',
+    exampleBefore:
+      "import mkdirp from 'mkdirp';\nawait mkdirp('./dist/assets');",
+    exampleAfter:
+      "import { mkdir } from 'node:fs/promises';\nawait mkdir('./dist/assets', { recursive: true });",
     quickFixAvailable: false,
   },
-  rimraf: {
+  'rimraf': {
     alternative: 'fs.rm({ recursive: true, force: true })',
     alternativeLabel: 'Native fs.rm({ recursive: true, force: true })',
     estimatedBeforeSize: 18000,
@@ -545,9 +575,10 @@ const PACKAGE_ALTERNATIVES = {
     estimatedAfterGzip: 0,
     whyItMatters:
       'Node.js 14.14+ includes `fs.rm(..., { recursive: true, force: true })` natively.',
-    solution: "Replace `rimraf` with `node:fs/promises` `rm()`.",
+    solution: 'Replace `rimraf` with `node:fs/promises` `rm()`.',
     exampleBefore: "import { rimraf } from 'rimraf';\nawait rimraf('./dist');",
-    exampleAfter: "import { rm } from 'node:fs/promises';\nawait rm('./dist', { recursive: true, force: true });",
+    exampleAfter:
+      "import { rm } from 'node:fs/promises';\nawait rm('./dist', { recursive: true, force: true });",
     quickFixAvailable: false,
   },
   'lucide-react': {
@@ -559,7 +590,8 @@ const PACKAGE_ALTERNATIVES = {
     estimatedAfterGzip: 1200,
     whyItMatters:
       'Importing from the barrel entry or disabling tree-shaking can pull hundreds of unused SVG icon components into your bundle.',
-    solution: 'Ensure tree-shaking is enabled or import specific icons directly.',
+    solution:
+      'Ensure tree-shaking is enabled or import specific icons directly.',
     exampleBefore: "import * as Icons from 'lucide-react';",
     exampleAfter: "import { Search, Trash2 } from 'lucide-react';",
     quickFixAvailable: false,
@@ -573,12 +605,13 @@ const PACKAGE_ALTERNATIVES = {
     estimatedAfterGzip: 1200,
     whyItMatters:
       'Large icon packs can bloat client bundles when barrel-imported without strict tree-shaking.',
-    solution: 'Import only the specific icon set subpath or use lightweight inline SVGs.',
+    solution:
+      'Import only the specific icon set subpath or use lightweight inline SVGs.',
     exampleBefore: "import { FaBeer } from 'react-icons/fa';",
     exampleAfter: '// Use inline SVG or @react-icons/all-files/fa/FaBeer',
     quickFixAvailable: false,
   },
-  immutable: {
+  'immutable': {
     alternative: 'immer / structuredClone',
     alternativeLabel: 'immer (~5KB) or native spread',
     estimatedBeforeSize: 64000,
@@ -587,7 +620,8 @@ const PACKAGE_ALTERNATIVES = {
     estimatedAfterGzip: 2000,
     whyItMatters:
       '`immutable` adds ~64 KB minified and requires custom data structures instead of plain JS objects/arrays.',
-    solution: 'Use `immer` (~5 KB) or native spread/structuredClone with plain JS objects.',
+    solution:
+      'Use `immer` (~5 KB) or native spread/structuredClone with plain JS objects.',
     exampleBefore: "import { Map } from 'immutable';\nconst m = Map({ a: 1 });",
     exampleAfter: "import { produce } from 'immer';",
     quickFixAvailable: false,
@@ -608,7 +642,13 @@ const PACKAGE_ALTERNATIVES = {
   },
 };
 
-function computeBeforeAfter(beforeSize, beforeGzip, afterSize, afterGzip, isBeforeMeasured) {
+function computeBeforeAfter(
+  beforeSize,
+  beforeGzip,
+  afterSize,
+  afterGzip,
+  isBeforeMeasured,
+) {
   const safeBeforeSize = Math.max(0, beforeSize || 0);
   const safeBeforeGzip = Math.max(0, beforeGzip || 0);
   const safeAfterSize = Math.min(safeBeforeSize, Math.max(0, afterSize || 0));
@@ -746,7 +786,44 @@ function getOptimizationRecommendations({
   return recommendations;
 }
 
+/**
+ * Project-level savings total. Recommendations are emitted per import site,
+ * so the same package can appear in several files. A package's bundle weight
+ * is only saved once, so keep the largest measured saving per package and
+ * never report more savings than the measured analyzed size.
+ */
+function sumPotentialSavings(recommendations = [], totalSize = 0) {
+  const savingsByPackage = new Map();
+  for (const rec of recommendations) {
+    const comparison = rec && rec.comparison;
+    if (!comparison || !comparison.isBeforeMeasured) {
+      continue;
+    }
+    const savings = Number(comparison.savingsBytes);
+    if (!Number.isFinite(savings) || savings <= 0) {
+      continue;
+    }
+    const rawName = rec.rootPackageName || rec.packageName;
+    const key = normalizePackageName(rawName) || rawName || rec.id || rec.title;
+    if (!key) {
+      continue;
+    }
+    const existing = savingsByPackage.get(key) || 0;
+    if (savings > existing) {
+      savingsByPackage.set(key, savings);
+    }
+  }
+
+  let total = 0;
+  savingsByPackage.forEach(value => {
+    total += value;
+  });
+  const cap = Number(totalSize);
+  return Math.max(0, Math.min(total, Number.isFinite(cap) ? cap : 0));
+}
+
 module.exports = {
   PACKAGE_ALTERNATIVES,
   getOptimizationRecommendations,
+  sumPotentialSavings,
 };

@@ -1,102 +1,138 @@
+// SnapSize - inline size decorations.
+// Copyright (c) 2026 Abubakkar Khan. MIT licensed.
+//
+// Keeps one pending size entry per (file, line) and repaints the visible
+// editors after a short settle delay, so bursts of measurements only cause
+// one repaint.
+
 const { workspace, window, Range, Position } = require('vscode');
 const fileSize = require('filesize');
 const logger = require('./logger');
 
-const decorations = {};
+// fileName -> Map<line, packageInfo>
+const linesByFile = new Map();
 const decorationType = window.createTextEditorDecorationType({});
+const repaintDelayMs = 10;
+const pendingRepaints = new Set();
+let repaintTimer;
 
 function setDecorations(fileName, packages) {
-  decorations[fileName] = {};
-  packages.forEach(packageInfo => decorate(fileName, packageInfo));
-  flushDecorationsDebounced(fileName);
+  const byLine = new Map();
+  (packages || []).forEach(packageInfo =>
+    byLine.set(packageInfo.line, packageInfo),
+  );
+  linesByFile.set(fileName, byLine);
+  scheduleRepaint(fileName);
 }
 
-function decorate(fileName, packageInfo) {
-  const { line } = packageInfo;
-  decorations[fileName][line] = packageInfo;
-}
-
-function calculated(fileName, packageInfo) {
+function measured(fileName, packageInfo) {
   if (packageInfo.error) {
     logger.log(
-      `Error Calculated: ${JSON.stringify({ ...packageInfo, error: true })}`,
+      `measurement problem on ${fileName}:${packageInfo.line} (${packageInfo.name}): ` +
+        describeError(packageInfo.error),
     );
-    if (Array.isArray(packageInfo.error)) {
-      packageInfo.error.forEach(err => {
-        logger.log(err?.message || JSON.stringify(err));
-      });
-    } else {
-      logger.log(packageInfo.error.toString());
-    }
   } else {
-    logger.log(`Calculated: ${JSON.stringify(packageInfo)}`);
+    logger.log(
+      `measured ${fileName}:${packageInfo.line} -> ${JSON.stringify(
+        packageInfo,
+      )}`,
+    );
   }
-  decorate(fileName, packageInfo);
-  flushDecorationsDebounced(fileName);
+  const byLine = linesByFile.get(fileName) || new Map();
+  byLine.set(packageInfo.line, packageInfo);
+  linesByFile.set(fileName, byLine);
+  scheduleRepaint(fileName);
 }
 
-function getDecorationMessage(packageInfo) {
-  const configuration = workspace.getConfiguration('snapsize');
-  const text = s => ({
+function describeError(error) {
+  if (Array.isArray(error)) {
+    return error.map(err => err?.message || JSON.stringify(err)).join('; ');
+  }
+  return String(error?.message || error);
+}
+
+function shortErrorReason(error) {
+  const msg = String((error && error.message) || error || 'unknown error');
+  if (/Package not installed|not installed/i.test(msg))
+    return 'not installed (run npm/pip install)';
+  if (/Standard library module/i.test(msg)) return 'stdlib (no bundle size)';
+  if (/Python runtime not found/i.test(msg)) return 'python not found';
+  if (/exceeded .* and was abandoned|timed?\s*out|timeout/i.test(msg))
+    return 'timeout';
+  if (/Can't resolve|Module not found/i.test(msg)) return 'resolve failed';
+  if (/webpack could not bundle/i.test(msg)) return 'bundle failed';
+  return msg.length > 70 ? msg.slice(0, 67) + '...' : msg;
+}
+
+function markerText(configuration, packageInfo) {
+  const marker = value => ({
     after: {
-      contentText: s,
+      contentText: value,
       margin: `0 0 0 ${configuration.margin}rem`,
       fontStyle: configuration.fontStyle,
     },
   });
-  if (!packageInfo) {
-    return text('⚡ Analyzing...');
+  if (!packageInfo || packageInfo.size === undefined) {
+    return marker('SnapSize: analyzing...');
   }
-  const size = fileSize(packageInfo.size, { unix: true });
-  const gzip = fileSize(packageInfo.gzip, { unix: true });
-  if (configuration.bundleSizeDecoration === 'minified') {
-    return text(`⚡ ${size}`);
-  } else if (configuration.bundleSizeDecoration === 'gzipped') {
-    return text(`⚡ ${gzip}`);
-  } else if (configuration.bundleSizeDecoration === 'compressed') {
-    return text(`⚡ ${gzip}`);
-  } else {
-    return text(`⚡ ${size} (gzip: ${gzip})`);
+  if (packageInfo.error && !(Number(packageInfo.size) > 0)) {
+    return marker(`SnapSize: ${shortErrorReason(packageInfo.error)}`);
   }
+  const size = fileSize(packageInfo.size || 0, { unix: true });
+  const gzip = fileSize(packageInfo.gzip || 0, { unix: true });
+  const mode = configuration.bundleSizeDecoration;
+  if (mode === 'minified') {
+    return marker(`SnapSize: ${size}`);
+  }
+  if (mode === 'gzipped' || mode === 'compressed') {
+    return marker(`SnapSize: ${gzip}`);
+  }
+  return marker(`SnapSize: ${size} (gzip: ${gzip})`);
 }
 
-function getDecorationColor(packageInfo) {
-  const configuration = workspace.getConfiguration('snapsize');
-  const color = (old, dark, light) => ({
-    dark: { after: { color: old || dark } },
-    light: { after: { color: old || light } },
+function markerColor(configuration, packageInfo) {
+  const pick = (shared, dark, light) => ({
+    dark: { after: { color: shared || dark } },
+    light: { after: { color: shared || light } },
   });
-  const size =
+  const basis =
     (configuration.bundleSizeColoring === 'minified'
       ? packageInfo?.size
       : packageInfo?.gzip) || 0;
-  const sizeInKB = size / 1024;
-  if (sizeInKB < configuration.smallPackageSize) {
-    return color(
-      configuration.smallPackageColor,
-      configuration.smallPackageDarkColor,
-      configuration.smallPackageLightColor,
-    );
-  } else if (sizeInKB < configuration.mediumPackageSize) {
-    return color(
-      configuration.mediumPackageColor,
-      configuration.mediumPackageDarkColor,
-      configuration.mediumPackageLightColor,
-    );
-  } else {
-    return color(
+  if (packageInfo?.error && !(Number(packageInfo?.size) > 0)) {
+    return pick(
       configuration.largePackageColor,
       configuration.largePackageDarkColor,
       configuration.largePackageLightColor,
     );
   }
+  const sizeInKB = basis / 1024;
+  if (sizeInKB < configuration.smallPackageSize) {
+    return pick(
+      configuration.smallPackageColor,
+      configuration.smallPackageDarkColor,
+      configuration.smallPackageLightColor,
+    );
+  }
+  if (sizeInKB < configuration.mediumPackageSize) {
+    return pick(
+      configuration.mediumPackageColor,
+      configuration.mediumPackageDarkColor,
+      configuration.mediumPackageLightColor,
+    );
+  }
+  return pick(
+    configuration.largePackageColor,
+    configuration.largePackageDarkColor,
+    configuration.largePackageLightColor,
+  );
 }
 
-function decoration(line, packageInfo) {
+function buildMarker(line, packageInfo) {
   return {
     renderOptions: {
-      ...getDecorationColor(packageInfo),
-      ...getDecorationMessage(packageInfo),
+      ...markerColor(workspace.getConfiguration('snapsize'), packageInfo),
+      ...markerText(workspace.getConfiguration('snapsize'), packageInfo),
     },
     range: new Range(
       new Position(line - 1, 1024),
@@ -105,47 +141,48 @@ function decoration(line, packageInfo) {
   };
 }
 
-let decorationsDebounce;
-function flushDecorationsDebounced(fileName) {
-  clearTimeout(decorationsDebounce);
-  decorationsDebounce = setTimeout(() => flushDecorations(fileName), 10);
+function scheduleRepaint(fileName) {
+  pendingRepaints.add(fileName);
+  clearTimeout(repaintTimer);
+  repaintTimer = setTimeout(() => {
+    const files = [...pendingRepaints];
+    pendingRepaints.clear();
+    files.forEach(repaint);
+  }, repaintDelayMs);
 }
 
-function flushDecorations(fileName) {
-  let arr = {};
-  const { showCalculatingDecoration } =
-    workspace.getConfiguration('snapsize');
-  Object.entries(decorations[fileName]).forEach(([line, packageInfo]) => {
-    if (packageInfo.size === undefined && showCalculatingDecoration) {
-      arr[line] = decoration(line, undefined);
-    } else if (packageInfo.size > 0) {
-      arr[line] = decoration(line, packageInfo);
+function repaint(fileName) {
+  const byLine = linesByFile.get(fileName);
+  if (!byLine) {
+    return;
+  }
+  const configuration = workspace.getConfiguration('snapsize');
+  const markers = [];
+  byLine.forEach((packageInfo, line) => {
+    if (packageInfo.size === undefined) {
+      if (configuration.showCalculatingDecoration) {
+        markers.push(buildMarker(line, packageInfo));
+      }
+    } else if (packageInfo.size > 0 || packageInfo.error) {
+      markers.push(buildMarker(line, packageInfo));
     }
   });
-
-  const log = Object.entries(arr)
-    .map(([line, decoration]) => {
-      const message = decoration.renderOptions.after.contentText;
-      return `${fileName}, ${line}, ${message}`;
-    })
-    .join('\n');
-  logger.log(`Setting decorations:\n${log}`);
 
   window.visibleTextEditors
     .filter(editor => editor.document.fileName === fileName)
     .forEach(editor => {
-      editor.setDecorations(decorationType, Object.values(arr));
+      editor.setDecorations(decorationType, markers);
     });
 }
 
 function clearDecorations() {
-  window.visibleTextEditors.forEach(textEditor => {
-    textEditor.setDecorations(decorationType, []);
+  window.visibleTextEditors.forEach(editor => {
+    editor.setDecorations(decorationType, []);
   });
 }
 
 module.exports = {
   setDecorations,
-  calculated,
+  measured,
   clearDecorations,
 };

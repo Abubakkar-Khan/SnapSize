@@ -1,24 +1,34 @@
+// SnapSize — VS Code extension entry point.
+// Copyright (c) 2026 Abubakkar Khan. MIT licensed.
+/* global self */
+
+// Minimal globals so the bundled engine can also run inside a web worker
+// (web extension builds). Node builds skip this block entirely.
 if (typeof self !== 'undefined') {
-  /* global self */
-  //hacks for global scope of web worker
   self.setImmediate = self.setImmediate || (fn => setTimeout(fn, 0));
+  self.global = self;
   self.Buffer = self.Buffer || require('buffer').Buffer;
-  self.process = require('process/browser');
-  self.process.hrtime = require('browser-process-hrtime');
-  self.process.stderr = {};
+  self.process = self.process || require('process/browser');
+  self.process.hrtime =
+    self.process.hrtime || require('browser-process-hrtime');
+  self.process.stderr = self.process.stderr || {};
 }
 
 const { window, workspace, commands, languages } = require('vscode');
 const {
-  importCost,
-  cleanup,
+  measureImports,
+  shutdown,
   Lang,
   detectUnusedImports,
   detectMemoryInefficiencies,
   analyzePythonSource,
-} = require('import-cost');
-const { calculated, setDecorations, clearDecorations } = require('./decorator');
-const { updateFilePackages, updateFileStaticAnalysis } = require('./state');
+} = require('snap-size');
+const { measured, setDecorations, clearDecorations } = require('./decorator');
+const {
+  updateFilePackages,
+  updateFilePackage,
+  updateFileStaticAnalysis,
+} = require('./state');
 const {
   updateDiagnosticsForFile,
   clearAllDiagnostics,
@@ -30,12 +40,28 @@ const { openDashboardPanel } = require('./dashboard-panel');
 const { openOptimizationPanel } = require('./optimization-panel');
 const { scanWorkspaceProject } = require('./project-scanner');
 const logger = require('./logger');
+const { version: EXTENSION_VERSION } = require('../package.json');
 
 let isActive = true;
+const pendingTimers = new Map();
+
+function scheduleProcessActiveFile(document, delayMs = 450) {
+  if (!document || !document.fileName) return;
+  const key = document.fileName;
+  const existing = pendingTimers.get(key);
+  if (existing) clearTimeout(existing);
+  pendingTimers.set(
+    key,
+    setTimeout(() => {
+      pendingTimers.delete(key);
+      processActiveFile(document);
+    }, delayMs),
+  );
+}
 
 function activate(context) {
   try {
-    logger.log('starting SnapSize...');
+    logger.log(`starting SnapSize v${EXTENSION_VERSION}...`);
     const resourceExplorer = new ResourceExplorerProvider();
 
     context.subscriptions.push(
@@ -74,7 +100,8 @@ function activate(context) {
         resourceExplorer.refresh();
       }),
       workspace.onDidChangeTextDocument(ev => {
-        processActiveFile(ev.document);
+        // Live updates while typing (debounced to avoid heavy re-bundling on every keystroke)
+        scheduleProcessActiveFile(ev.document, 450);
         if (
           ev.document.fileName.endsWith('package.json') ||
           ev.document.fileName.endsWith('package-lock.json') ||
@@ -83,6 +110,9 @@ function activate(context) {
         ) {
           scanWorkspaceProject();
         }
+      }),
+      workspace.onDidSaveTextDocument(doc => {
+        processActiveFile(doc);
       }),
       window.onDidChangeActiveTextEditor(ev => processActiveFile(ev?.document)),
     );
@@ -96,53 +126,72 @@ function activate(context) {
 }
 
 function deactivate() {
-  cleanup();
+  pendingTimers.forEach(timer => clearTimeout(timer));
+  pendingTimers.clear();
+  shutdown();
   logger.dispose();
   clearDecorations();
   clearAllDiagnostics();
   disposeDiagnostics();
 }
 
-let emitters = {};
+// One live measurement job per file; restarting analysis for a file
+// detaches the previous job first.
+const jobs = {};
+
 async function processActiveFile(document) {
-  const lang = document && language(document);
+  const lang = document && detectLanguage(document);
   if (isActive && document && lang) {
     const { fileName } = document;
-    emitters[fileName]?.removeAllListeners();
+    jobs[fileName]?.removeAllListeners();
 
     const { timeout } = workspace.getConfiguration('snapsize');
-    const config = { concurrent: false, maxCallTime: timeout };
+    const options = { concurrency: 4, timeoutMs: timeout };
     const text = document.getText();
-
-    // Python files use Python's built-in `ast` module instead of Webpack bundling
-    if (lang === Lang.PYTHON) {
-      const pyResult = analyzePythonSource(fileName, text);
-      updateFileStaticAnalysis(
-        fileName,
-        pyResult.unusedImports,
-        pyResult.memoryWarnings,
+    // True only when the source still contains something that looks like a
+    // real bare-package import. Used to avoid clearing previous markers on a
+    // temporarily broken parse while still clearing when all package imports
+    // were removed (e.g. only relative/local imports remain).
+    const hasImportLike =
+      /(?:import\s+(?:[^'"]*?\s+from\s+)?|export\s+[^;]*?\s+from\s+|require\s*\(\s*|import\s*\(\s*)['"](?!\.|\/|~|#|@\/)[^'"]+['"]/.test(
+        text,
       );
-      updateFilePackages(fileName, pyResult.imports);
-      updateDiagnosticsForFile(
-        document,
-        pyResult.unusedImports,
-        pyResult.memoryWarnings,
-        pyResult.imports,
-      );
-      return;
-    }
 
-    // Run fast static AST checks (unused imports & memory inefficiency warnings)
-    const unusedImports = detectUnusedImports(fileName, text, lang);
-    const memoryWarnings = detectMemoryInefficiencies(fileName, text, lang);
+    // Fast static checks first: unused imports and memory warnings.
+    const pythonResult =
+      lang === Lang.PYTHON ? analyzePythonSource(fileName, text) : null;
+    const unusedImports =
+      lang === Lang.PYTHON
+        ? (pythonResult && pythonResult.unusedImports) || []
+        : detectUnusedImports(fileName, text, lang);
+    const memoryWarnings =
+      lang === Lang.PYTHON
+        ? (pythonResult && pythonResult.memoryWarnings) || []
+        : detectMemoryInefficiencies(fileName, text, lang);
     updateFileStaticAnalysis(fileName, unusedImports, memoryWarnings);
     updateDiagnosticsForFile(document, unusedImports, memoryWarnings, []);
 
-    const emitter = importCost(fileName, text, lang, config);
-    emitter.on('error', e => logger.log(`importCost error: ${e}`));
-    emitter.on('start', packages => setDecorations(fileName, packages));
-    emitter.on('calculated', packageInfo => calculated(fileName, packageInfo));
-    emitter.on('done', packages => {
+    const job = measureImports(fileName, text, lang, options);
+    job.on('failed', e => logger.log(`measurement failed: ${e}`));
+    job.on('scanned', packages => {
+      // While typing, incomplete syntax can produce a temporary empty parse.
+      // Keep previous markers in that case to avoid flicker.
+      if ((!packages || packages.length === 0) && hasImportLike) {
+        return;
+      }
+      setDecorations(fileName, packages);
+      // Show discovered imports immediately (useful while typing/before sizes resolve).
+      updateFilePackages(fileName, packages);
+    });
+    job.on('measured', packageInfo => {
+      measured(fileName, packageInfo);
+      // Update live so the dashboard reflects each package as it finishes.
+      updateFilePackage(fileName, packageInfo);
+    });
+    job.on('complete', packages => {
+      if ((!packages || packages.length === 0) && hasImportLike) {
+        return;
+      }
       setDecorations(fileName, packages);
       updateFilePackages(fileName, packages);
       updateDiagnosticsForFile(
@@ -152,48 +201,44 @@ async function processActiveFile(document) {
         packages,
       );
     });
-    emitter.on('log', log => logger.log(log));
-    emitters[fileName] = emitter;
+    job.on('trace', note => logger.log(note));
+    jobs[fileName] = job;
   }
 }
 
-function language({ fileName, languageId }) {
+// Editor languageId first, then user-configured file-extension patterns.
+function detectLanguage({ fileName, languageId }) {
   if (languageId === 'Log') {
-    return;
-  }
-  const configuration = workspace.getConfiguration('snapsize');
-  const typescriptRegex = new RegExp(
-    configuration.typescriptExtensions.join('|'),
-  );
-  const javascriptRegex = new RegExp(
-    configuration.javascriptExtensions.join('|'),
-  );
-  const vueRegex = new RegExp(configuration.vueExtensions.join('|'));
-  const svelteRegex = new RegExp(configuration.svelteExtensions.join('|'));
-  const pythonRegex = new RegExp(
-    (configuration.pythonExtensions || ['\\.py$']).join('|'),
-  );
-  if (languageId === 'python' || pythonRegex.test(fileName)) {
-    return Lang.PYTHON;
-  } else if (languageId === 'svelte' || svelteRegex.test(fileName)) {
-    return Lang.SVELTE;
-  } else if (languageId === 'vue' || vueRegex.test(fileName)) {
-    return Lang.VUE;
-  } else if (
-    languageId === 'typescript' ||
-    languageId === 'typescriptreact' ||
-    typescriptRegex.test(fileName)
-  ) {
-    return Lang.TYPESCRIPT;
-  } else if (
-    languageId === 'javascript' ||
-    languageId === 'javascriptreact' ||
-    javascriptRegex.test(fileName)
-  ) {
-    return Lang.JAVASCRIPT;
-  } else {
     return undefined;
   }
+  const configuration = workspace.getConfiguration('snapsize');
+  const matches = key =>
+    new RegExp((configuration[key] || []).join('|')).test(fileName);
+
+  if (languageId === 'python' || matches('pythonExtensions')) {
+    return Lang.PYTHON;
+  }
+  if (languageId === 'svelte' || matches('svelteExtensions')) {
+    return Lang.SVELTE;
+  }
+  if (languageId === 'vue' || matches('vueExtensions')) {
+    return Lang.VUE;
+  }
+  if (
+    languageId === 'typescript' ||
+    languageId === 'typescriptreact' ||
+    matches('typescriptExtensions')
+  ) {
+    return Lang.TYPESCRIPT;
+  }
+  if (
+    languageId === 'javascript' ||
+    languageId === 'javascriptreact' ||
+    matches('javascriptExtensions')
+  ) {
+    return Lang.JAVASCRIPT;
+  }
+  return undefined;
 }
 
 module.exports = {

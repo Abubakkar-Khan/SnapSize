@@ -8,6 +8,7 @@ const {
   Position,
 } = require('vscode');
 const fileSize = require('filesize');
+const { version: EXTENSION_VERSION } = require('../package.json');
 const { getSummary, onDidUpdate } = require('./state');
 
 function formatBytes(bytes) {
@@ -68,6 +69,11 @@ class ResourceExplorerProvider {
     // 1. Summary section
     const summaryChildren = [
       new SnapSizeTreeItem(
+        `SnapSize v${EXTENSION_VERSION}`,
+        TreeItemCollapsibleState.None,
+        { icon: 'info' },
+      ),
+      new SnapSizeTreeItem(
         `Total Analyzed Size: ${formatBytes(summary.totalSize)}`,
         TreeItemCollapsibleState.None,
         {
@@ -88,13 +94,17 @@ class ResourceExplorerProvider {
           icon: 'sparkle',
         },
       ),
-      new SnapSizeTreeItem('Open Resource Dashboard', TreeItemCollapsibleState.None, {
-        icon: 'graph',
-        command: {
-          command: 'snapsize.openDashboard',
-          title: 'Open Resource Dashboard',
+      new SnapSizeTreeItem(
+        'Open Resource Dashboard',
+        TreeItemCollapsibleState.None,
+        {
+          icon: 'graph',
+          command: {
+            command: 'snapsize.openDashboard',
+            title: 'Open Resource Dashboard',
+          },
         },
-      }),
+      ),
       new SnapSizeTreeItem(
         'Open Optimization Panel',
         TreeItemCollapsibleState.None,
@@ -112,8 +122,12 @@ class ResourceExplorerProvider {
     const packageChildren = summary.allPackages.map(
       pkg =>
         new SnapSizeTreeItem(pkg.name, TreeItemCollapsibleState.None, {
-          description: `${formatBytes(pkg.size)} (gzip: ${formatBytes(pkg.gzip)})`,
-          tooltip: `${pkg.name}@${pkg.version || '?'} — Minified: ${formatBytes(pkg.size)}, Gzipped: ${formatBytes(pkg.gzip)}`,
+          description: `${formatBytes(pkg.size)} (gzip: ${formatBytes(
+            pkg.gzip,
+          )})`,
+          tooltip: `${pkg.name}@${pkg.version || '?'} — Minified: ${formatBytes(
+            pkg.size,
+          )}, Gzipped: ${formatBytes(pkg.gzip)}`,
           icon: 'symbol-package',
           command: pkg.fileName
             ? {
@@ -215,7 +229,9 @@ class ResourceExplorerProvider {
       rec =>
         new SnapSizeTreeItem(rec.title, TreeItemCollapsibleState.None, {
           description: rec.comparison
-            ? `save ~${formatBytes(rec.comparison.savingsBytes)} (${rec.comparison.savingsPercent}%)`
+            ? `save ~${formatBytes(rec.comparison.savingsBytes)} (${
+                rec.comparison.savingsPercent
+              }%)`
             : rec.category,
           tooltip: `${rec.problem}\n${rec.solution}`,
           icon: rec.quickFixAvailable ? 'wrench' : 'lightbulb',

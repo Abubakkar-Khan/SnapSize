@@ -7,7 +7,7 @@ const {
   Position,
   Uri,
 } = require('vscode');
-const { normalizePackageName, PACKAGE_ALTERNATIVES } = require('import-cost');
+const { normalizePackageName, PACKAGE_ALTERNATIVES } = require('snap-size');
 
 const diagnosticCollection = languages.createDiagnosticCollection('snapsize');
 
@@ -27,7 +27,10 @@ function updateDiagnosticsForFile(
   unusedImports.forEach(unused => {
     const startLine = Math.max(0, (unused.line || 1) - 1);
     const startCol = Math.max(0, unused.column || 0);
-    const endLine = Math.max(startLine, (unused.endLine || unused.line || 1) - 1);
+    const endLine = Math.max(
+      startLine,
+      (unused.endLine || unused.line || 1) - 1,
+    );
     const endCol = Math.max(startCol + 1, unused.endColumn || startCol + 10);
 
     const diag = new Diagnostic(

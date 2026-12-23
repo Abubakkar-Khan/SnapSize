@@ -1,5 +1,6 @@
 const { window, ViewColumn, commands } = require('vscode');
 const fileSize = require('filesize');
+const { version: EXTENSION_VERSION } = require('../package.json');
 const { getSummary, onDidUpdate } = require('./state');
 
 let currentPanel = null;
@@ -40,6 +41,19 @@ function getBarColor(bytes) {
   return '#10b981';
 }
 
+function describeMeasurementError(error) {
+  const msg = String((error && error.message) || error || 'unavailable');
+  if (/Package not installed|not installed/i.test(msg)) return 'not installed';
+  if (/Standard library module/i.test(msg)) return 'stdlib';
+  if (/Python runtime not found|python not found/i.test(msg))
+    return 'python not found';
+  if (/exceeded .* and was abandoned|timeout|timed out/i.test(msg))
+    return 'timeout';
+  if (/Can't resolve|Module not found/i.test(msg)) return 'resolve failed';
+  if (/webpack could not bundle/i.test(msg)) return 'bundle failed';
+  return msg.length > 36 ? msg.slice(0, 33) + '...' : msg;
+}
+
 function buildDashboardHtml(webview, summary) {
   const nonce = getNonce();
   const { projectAnalysis } = summary;
@@ -51,21 +65,31 @@ function buildDashboardHtml(webview, summary) {
       ? '<div class="empty-state">Open a JS, TS, Vue, or Svelte file to measure imported package sizes.</div>'
       : summary.largestPackages
           .map(pkg => {
-            const pct = Math.max(
-              5,
-              Math.round(((pkg.size || 0) / maxPkgSize) * 100),
-            );
+            const pending = typeof pkg.size !== 'number';
+            const failed =
+              !pending && Boolean(pkg.error) && !(Number(pkg.size) > 0);
+            const pct =
+              pending || failed
+                ? 0
+                : Math.max(5, Math.round(((pkg.size || 0) / maxPkgSize) * 100));
             const barBg = getBarColor(pkg.size);
+            const valueHtml = pending
+              ? '<span class="muted">analyzing...</span>'
+              : failed
+              ? `<span class="pill-size" style="color:#fca5a5" title="${escapeHtml(
+                  String((pkg.error && pkg.error.message) || pkg.error),
+                )}">${escapeHtml(describeMeasurementError(pkg.error))}</span>`
+              : `<span class="pill-size">${fmt(pkg.size)}</span>
+                <span class="muted">gzip ${fmt(pkg.gzip)}</span>`;
             return `
             <div class="bar-row">
-              <div class="bar-label" title="${escapeHtml(pkg.name)}">${escapeHtml(pkg.name)}</div>
+              <div class="bar-label" title="${escapeHtml(
+                pkg.name,
+              )}">${escapeHtml(pkg.name)}</div>
               <div class="bar-track">
                 <div class="bar-fill" style="width: ${pct}%; background: ${barBg};"></div>
               </div>
-              <div class="bar-value">
-                <span class="pill-size">${fmt(pkg.size)}</span>
-                <span class="muted">gzip ${fmt(pkg.gzip)}</span>
-              </div>
+              <div class="bar-value">${valueHtml}</div>
             </div>`;
           })
           .join('');
@@ -77,15 +101,21 @@ function buildDashboardHtml(webview, summary) {
           .slice(0, 15)
           .map(rec => {
             const savings = rec.comparison
-              ? `<span class="savings-pill">~${fmt(rec.comparison.savingsBytes)} (${rec.comparison.savingsPercent}%)</span>`
+              ? `<span class="savings-pill">~${fmt(
+                  rec.comparison.savingsBytes,
+                )} (${rec.comparison.savingsPercent}%)</span>`
               : '<span class="muted">Code / Memory</span>';
             return `
             <tr>
-              <td><span class="badge badge-${escapeHtml(rec.category)}">${escapeHtml(rec.category)}</span></td>
+              <td><span class="badge badge-${escapeHtml(
+                rec.category,
+              )}">${escapeHtml(rec.category)}</span></td>
               <td class="td-title">${escapeHtml(rec.title)}</td>
               <td>${savings}</td>
               <td style="text-align:right;">
-                <button class="btn-ghost" data-action="inspect" data-id="${escapeHtml(rec.id)}">Inspect →</button>
+                <button class="btn-ghost" data-action="inspect" data-id="${escapeHtml(
+                  rec.id,
+                )}">Inspect →</button>
               </td>
             </tr>`;
           })
@@ -103,7 +133,12 @@ function buildDashboardHtml(webview, summary) {
                 <span class="dup-name">${escapeHtml(d.name)}</span>
                 <span class="badge badge-warn">${d.versionCount} versions</span>
               </div>
-              <div class="dup-versions">${d.versions.map(v => `<span class="ver-pill">v${escapeHtml(v.version)}</span>`).join('')}</div>
+              <div class="dup-versions">${d.versions
+                .map(
+                  v =>
+                    `<span class="ver-pill">v${escapeHtml(v.version)}</span>`,
+                )
+                .join('')}</div>
             </div>`,
           )
           .join('');
@@ -462,7 +497,10 @@ function buildDashboardHtml(webview, summary) {
       <div>
         <h1>SnapSize — Project Resource Dashboard</h1>
         <div class="meta-row">
-          <span class="meta-pill">${escapeHtml(projectAnalysis.projectName)}</span>
+          <span class="meta-pill">${escapeHtml(
+            projectAnalysis.projectName,
+          )}</span>
+          <span class="meta-pill">v${escapeHtml(EXTENSION_VERSION)}</span>
           <span>Last scanned: ${escapeHtml(formattedDate)}</span>
         </div>
       </div>
@@ -481,13 +519,19 @@ function buildDashboardHtml(webview, summary) {
     </div>
     <div class="kpi-card kpi-purple">
       <div class="kpi-label">Largest Package</div>
-      <div class="kpi-value" title="${largestPkg ? escapeHtml(largestPkg.name) : ''}">${largestPkg ? escapeHtml(largestPkg.name) : '—'}</div>
-      <div class="kpi-sub">${largestPkg ? fmt(largestPkg.size) + ' measured' : 'No packages yet'}</div>
+      <div class="kpi-value" title="${
+        largestPkg ? escapeHtml(largestPkg.name) : ''
+      }">${largestPkg ? escapeHtml(largestPkg.name) : '—'}</div>
+      <div class="kpi-sub">${
+        largestPkg ? fmt(largestPkg.size) + ' measured' : 'No packages yet'
+      }</div>
     </div>
     <div class="kpi-card kpi-warn">
       <div class="kpi-label">Unused Imports</div>
       <div class="kpi-value">${summary.unusedImports.length}</div>
-      <div class="kpi-sub">${(projectAnalysis.unusedDependencies || []).length} unused deps in package.json</div>
+      <div class="kpi-sub">${
+        (projectAnalysis.unusedDependencies || []).length
+      } unused deps in package.json</div>
     </div>
     <div class="kpi-card kpi-warn">
       <div class="kpi-label">Duplicate Deps</div>
@@ -502,7 +546,9 @@ function buildDashboardHtml(webview, summary) {
     <div class="kpi-card kpi-ok">
       <div class="kpi-label">Est. Potential Savings</div>
       <div class="kpi-value">~${fmt(summary.potentialSavingsBytes)}</div>
-      <div class="kpi-sub">${summary.recommendations.length} optimization(s)</div>
+      <div class="kpi-sub">${
+        summary.recommendations.length
+      } optimization(s) · measured only</div>
     </div>
   </div>
 
@@ -539,7 +585,9 @@ function buildDashboardHtml(webview, summary) {
         <button class="btn-icon" id="btn-zoom-out">−</button>
         <button class="btn-icon" id="btn-zoom-reset">Reset View</button>
       </div>
-      <span class="muted">Showing ${cappedNodes.length} of ${treeData.nodes.length} packages</span>
+      <span class="muted">Showing ${cappedNodes.length} of ${
+    treeData.nodes.length
+  } packages</span>
     </div>
     <div id="dep-graph-wrap">
       <svg id="dep-graph" width="100%" height="100%" viewBox="0 0 920 470">
@@ -580,6 +628,15 @@ function buildDashboardHtml(webview, summary) {
 
   <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
+    const savedScroll = (vscode.getState() || {}).scrollY || 0;
+    if (savedScroll) {
+      requestAnimationFrame(() => window.scrollTo(0, savedScroll));
+    }
+    window.addEventListener('scroll', () => {
+      const state = vscode.getState() || {};
+      state.scrollY = window.scrollY;
+      vscode.setState(state);
+    }, { passive: true });
     document.getElementById('btn-rescan').addEventListener('click', () => {
       vscode.postMessage({ command: 'rescan' });
     });
@@ -999,7 +1056,9 @@ function openDashboardPanel() {
     { enableScripts: true },
   );
 
-  const render = () => {
+  let renderTimer = null;
+  const renderNow = () => {
+    renderTimer = null;
     if (currentPanel) {
       currentPanel.webview.html = buildDashboardHtml(
         currentPanel.webview,
@@ -1007,8 +1066,14 @@ function openDashboardPanel() {
       );
     }
   };
+  const render = () => {
+    if (renderTimer) {
+      return;
+    }
+    renderTimer = setTimeout(renderNow, 150);
+  };
 
-  render();
+  renderNow();
   const sub = onDidUpdate(render);
 
   currentPanel.webview.onDidReceiveMessage(msg => {
@@ -1020,6 +1085,10 @@ function openDashboardPanel() {
   });
 
   currentPanel.onDidDispose(() => {
+    if (renderTimer) {
+      clearTimeout(renderTimer);
+      renderTimer = null;
+    }
     sub.dispose();
     currentPanel = null;
   });

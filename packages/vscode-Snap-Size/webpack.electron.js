@@ -23,7 +23,7 @@ const config = {
     mainFields: ['main'],
     extensions: ['.js'],
     alias: {
-      'import-cost': path.resolve(__dirname, '../snap-size/src/index.js'),
+      'snap-size': path.resolve(__dirname, '../snap-size/src/index.js'),
       'jest-worker': false,
       'uglify-js': false,
       '@swc/core': false,

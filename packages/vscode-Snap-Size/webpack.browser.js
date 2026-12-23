@@ -24,9 +24,7 @@ const config = {
     mainFields: ['browser', 'module', 'main'],
     extensions: ['.js'],
     alias: {
-      'import-cost': path.resolve(__dirname, '../snap-size/src/index.js'),
-      'native-fs-adapter': require.resolve('./src/fs'),
-      'worker-farm': false,
+      'snap-size': path.resolve(__dirname, '../snap-size/src/index.js'),
       'jest-worker': false,
       'uglify-js': false,
       '@swc/core': false,
@@ -36,7 +34,7 @@ const config = {
       'child_process': false,
     },
     fallback: {
-      fs: require.resolve('memfs'),
+      fs: require.resolve('./src/fs'),
       process: require.resolve('process/browser'),
       path: require.resolve('./src/path'),
       os: require.resolve('os-browserify/browser'),

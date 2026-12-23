@@ -335,7 +335,10 @@ function findPythonBinary() {
   if (!childProcess || typeof childProcess.spawnSync !== 'function') {
     return null;
   }
-  const candidates = process.platform === 'win32' ? ['python', 'py', 'python3'] : ['python3', 'python'];
+  const candidates =
+    process.platform === 'win32'
+      ? ['python', 'py', 'python3']
+      : ['python3', 'python'];
   for (const bin of candidates) {
     try {
       const res = childProcess.spawnSync(bin, ['--version'], {
@@ -359,9 +362,19 @@ function findPythonBinary() {
  */
 function analyzePythonSource(fileName, source) {
   const empty = { imports: [], unusedImports: [], memoryWarnings: [] };
-  if (!source || !childProcess || typeof childProcess.spawnSync !== 'function') {
+  if (
+    !source ||
+    !childProcess ||
+    typeof childProcess.spawnSync !== 'function'
+  ) {
     return empty;
   }
+  // Python's ast.parse rejects a leading UTF-8 BOM ("invalid non-printable
+  // character U+FEFF"). Strip it before handing source to the Python process.
+  const cleanSource =
+    typeof source === 'string' && source.charCodeAt(0) === 0xfeff
+      ? source.slice(1)
+      : source;
 
   const pythonBin = findPythonBinary();
   if (!pythonBin) {
@@ -373,7 +386,7 @@ function analyzePythonSource(fileName, source) {
       pythonBin,
       ['-c', PYTHON_AST_SCRIPT, fileName || 'file.py'],
       {
-        input: source,
+        input: cleanSource,
         encoding: 'utf8',
         timeout: 5000,
         maxBuffer: 4 * 1024 * 1024,

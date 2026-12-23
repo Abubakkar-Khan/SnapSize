@@ -19,6 +19,7 @@ SnapSize turns your editor into a lightweight resource-analysis assistant. Inste
 - [Data Flow](#data-flow)
 - [How to Use](#how-to-use)
 - [Commands & Settings](#commands--settings)
+- [Credits](#credits)
 - [Development & Testing](#development--testing)
 
 ---
@@ -142,9 +143,14 @@ flowchart TD
 SnapSIze/
 ├── package.json
 ├── README.md
+├── CONTRIBUTIONS.md
+├── THIRD-PARTY-NOTICES.md
 └── packages/
-    ├── import-cost/            # Core AST, dependency, memory, and bundle-size engine
-    └── vscode-import-cost/     # VS Code extension (UI, diagnostics, quick fixes, webviews)
+    ├── snap-size/             # Core measurement & analysis engine
+    │   ├── src/               #   scanner, bundler, locator, cache, analyzers
+    │   └── test/              #   Mocha test suite + fixtures
+    └── vscode-Snap-Size/      # VS Code extension (UI, diagnostics, quick fixes, webviews)
+        └── src/               #   extension entry, decorator, explorer, dashboard, panels
 ```
 
 ---
@@ -172,9 +178,9 @@ sequenceDiagram
 
 ### 1. Install
 ```powershell
-code --install-extension packages/vscode-import-cost/snapsize-1.0.5.vsix --force
+code --install-extension packages/vscode-Snap-Size/snapsize-1.0.8.vsix --force
 ```
-*(Or open `packages/vscode-import-cost` in VS Code and press **`F5`** to run in Extension Development Host.)*
+*(Or open `packages/vscode-Snap-Size` in VS Code and press **`F5`** to run in Extension Development Host.)*
 
 ### 2. Analyze Any Project (JavaScript, TypeScript, or Python)
 1. Open your **JavaScript/TypeScript** project folder (`package.json` + `node_modules`) **or** your **Python** project folder (`requirements.txt` / `pyproject.toml` + `.py` files, with Python 3 installed on PATH) in VS Code.
@@ -205,14 +211,25 @@ code --install-extension packages/vscode-import-cost/snapsize-1.0.5.vsix --force
 
 ---
 
+## Credits
+
+SnapSize's measurement engine was re-implemented for this project. The original
+idea of measuring editor-inline import costs with an in-memory bundler comes
+from the excellent open-source project
+[import-cost](https://github.com/wix/import-cost) by Wix.com (MIT license).
+See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and
+[CONTRIBUTIONS.md](CONTRIBUTIONS.md) for the full provenance of every module.
+
+---
+
 ## Development & Testing
 
 ```bash
 # Install dependencies
 npm install
 
-# Run core analyzer unit tests (Mocha + Chai)
-npm test --workspace=import-cost
+# Run core engine unit tests (Mocha + Chai)
+npm test --workspace=snap-size
 
 # Build & package the VS Code extension (.vsix)
 npm run build --workspace=snapsize
