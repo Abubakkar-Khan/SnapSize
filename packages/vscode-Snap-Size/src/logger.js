@@ -1,5 +1,6 @@
 // SnapSize — output channel logger.
-// Copyright (c) 2026 Abubakkar Khan. MIT licensed.
+// Copyright (c) 2026 Areeb Khan, Abu Bakar, Abdul Wase, and Umar Aftaab.
+// All rights reserved. Proprietary software.
 //
 // Buffers nothing: messages go straight to the 'SnapSize' output channel
 // when debug logging is on, and to any registered listener regardless.

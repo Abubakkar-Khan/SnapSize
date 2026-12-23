@@ -1,5 +1,7 @@
 # Third-Party Notices
 
+> SnapSize itself is proprietary software. Copyright (c) 2026 Areeb Khan, Abu Bakar, Abdul Wase, and Umar Aftaab. All rights reserved. See [LICENSE](LICENSE). The notices below cover third-party inspiration and dependencies only.
+
 ## import-cost (design inspiration)
 
 SnapSize's inline import-size measurement was inspired by

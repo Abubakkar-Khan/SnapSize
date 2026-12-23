@@ -1,5 +1,6 @@
 // SnapSize core — language registry.
-// Copyright (c) 2026 Abubakkar Khan. MIT licensed.
+// Copyright (c) 2026 Areeb Khan, Abu Bakar, Abdul Wase, and Umar Aftaab.
+// All rights reserved. Proprietary software.
 //
 // Every language the engine can analyze, grouped into families so the
 // scanner can decide how to preprocess a source file before parsing it.

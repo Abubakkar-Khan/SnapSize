@@ -1,5 +1,6 @@
 // SnapSize core — analysis facade.
-// Copyright (c) 2026 Abubakkar Khan. MIT licensed.
+// Copyright (c) 2026 Areeb Khan, Abu Bakar, Abdul Wase, and Umar Aftaab.
+// All rights reserved. Proprietary software.
 //
 // Thin, stable entry point shared by the static analyzers (unused-import
 // detection, memory warnings) and the measurement pipeline. Python files

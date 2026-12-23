@@ -1,5 +1,6 @@
 // SnapSize core — measurement cache.
-// Copyright (c) 2026 Abubakkar Khan. MIT licensed.
+// Copyright (c) 2026 Areeb Khan, Abu Bakar, Abdul Wase, and Umar Aftaab.
+// All rights reserved. Proprietary software.
 //
 // Two jobs, one map each:
 //   1. memoize   — a package never gets bundled twice in one session;

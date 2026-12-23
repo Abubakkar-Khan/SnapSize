@@ -1,5 +1,6 @@
 // SnapSize — VS Code extension entry point.
-// Copyright (c) 2026 Abubakkar Khan. MIT licensed.
+// Copyright (c) 2026 Areeb Khan, Abu Bakar, Abdul Wase, and Umar Aftaab.
+// All rights reserved. Proprietary software.
 /* global self */
 
 // Minimal globals so the bundled engine can also run inside a web worker

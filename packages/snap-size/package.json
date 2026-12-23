@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "SnapSize measurement engine — scans imports and reports minified + gzipped bundle cost in memory",
   "main": "src/index.js",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "files": [
     "src"
   ],

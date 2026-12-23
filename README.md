@@ -4,7 +4,7 @@
 
 ![VS Code](https://img.shields.io/badge/VS%20Code-%5E1.64.0-007ACC?style=flat-square&logo=visualstudiocode)
 ![Languages](https://img.shields.io/badge/JS%20%7C%20TS%20%7C%20Python%20%7C%20Vue%20%7C%20Svelte-F7DF1E?style=flat-square)
-![License](https://img.shields.io/badge/License-MIT-34D399?style=flat-square)
+![License](https://img.shields.io/badge/License-Proprietary%20%7C%20All%20Rights%20Reserved-red?style=flat-square)
 
 SnapSize turns your editor into a lightweight resource-analysis assistant. Instead of guessing why your bundle is bloated or hunting through `package-lock.json`, SnapSize measures imported package sizes inline, flags unused imports and duplicate dependencies, warns about wasteful memory patterns, visualizes your dependency tree, and offers one-click safe fixes.
 
@@ -19,6 +19,7 @@ SnapSize turns your editor into a lightweight resource-analysis assistant. Inste
 - [Data Flow](#data-flow)
 - [How to Use](#how-to-use)
 - [Commands & Settings](#commands--settings)
+- [License](#license)
 - [Credits](#credits)
 - [Development & Testing](#development--testing)
 
@@ -208,6 +209,18 @@ code --install-extension packages/vscode-Snap-Size/snapsize-1.0.8.vsix --force
 | `snapsize.pythonExtensions` | `["\\.py$"]` | File extensions parsed by the Python `ast` analyzer |
 | `snapsize.timeout` | `20000` | Bundle calculation timeout (ms) |
 | `snapsize.debug` | `false` | Enable debug logging in the **SnapSize** Output channel |
+
+---
+
+## License
+
+**SNAPSIZE: A DEPENDENCY AND RESOURCE ANALYSIS TOOL**
+
+Copyright (c) 2026 Areeb Khan, Abu Bakar, Abdul Wase, and Umar Aftaab. All rights reserved.
+
+SnapSize is proprietary software. No license or permission is granted to use, copy, modify, distribute, sublicense, sell, or otherwise exploit this software without prior written permission from the copyright owners. See [LICENSE](LICENSE) for the full terms.
+
+Third-party dependencies and the import-cost project remain under their own licenses; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ---
 

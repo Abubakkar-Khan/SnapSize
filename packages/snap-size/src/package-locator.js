@@ -1,5 +1,6 @@
 // SnapSize core — package locator.
-// Copyright (c) 2026 Abubakkar Khan. MIT licensed.
+// Copyright (c) 2026 Areeb Khan, Abu Bakar, Abdul Wase, and Umar Aftaab.
+// All rights reserved. Proprietary software.
 //
 // Resolves where an imported package actually lives on disk:
 //

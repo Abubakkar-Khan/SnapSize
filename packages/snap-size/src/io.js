@@ -1,5 +1,6 @@
 // SnapSize core — filesystem primitives.
-// Copyright (c) 2026 Abubakkar Khan. MIT licensed.
+// Copyright (c) 2026 Areeb Khan, Abu Bakar, Abdul Wase, and Umar Aftaab.
+// All rights reserved. Proprietary software.
 //
 // Small promise-based wrappers around Node's fs so the rest of the engine
 // never touches callback APIs directly.

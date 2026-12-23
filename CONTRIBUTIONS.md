@@ -1,8 +1,10 @@
 # Contributions & Code Provenance
 
-SnapSize is a semester project by **Abubakkar Khan**. This document maps every
-module to its origin so the project's authorship is fully transparent — for
-supervisors, examiners, and the copyright registration file.
+SnapSize is a semester project by **Areeb Khan, Abu Bakar, Abdul Wase, and
+Umar Aftaab**. Copyright (c) 2026 Areeb Khan, Abu Bakar, Abdul Wase, and Umar
+Aftaab. All rights reserved. This document maps every module to its origin so
+the project's authorship and ownership are fully transparent for supervisors,
+examiners, and the copyright registration file.
 
 ## Original work — written for this project
 

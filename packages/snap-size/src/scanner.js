@@ -1,5 +1,6 @@
 // SnapSize core — source scanner.
-// Copyright (c) 2026 Abubakkar Khan. MIT licensed.
+// Copyright (c) 2026 Areeb Khan, Abu Bakar, Abdul Wase, and Umar Aftaab.
+// All rights reserved. Proprietary software.
 //
 // Walks a JS/TS (or Vue/Svelte script block) source file, collects every
 // package-level import, and produces an ImportRecord per finding:

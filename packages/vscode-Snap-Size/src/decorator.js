@@ -1,5 +1,6 @@
 // SnapSize - inline size decorations.
-// Copyright (c) 2026 Abubakkar Khan. MIT licensed.
+// Copyright (c) 2026 Areeb Khan, Abu Bakar, Abdul Wase, and Umar Aftaab.
+// All rights reserved. Proprietary software.
 //
 // Keeps one pending size entry per (file, line) and repaints the visible
 // editors after a short settle delay, so bursts of measurements only cause

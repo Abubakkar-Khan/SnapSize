@@ -1,8 +1,10 @@
 # snap-size
 
 > SnapSize measurement engine — scans imports and reports the real minified +
-> gzip cost of every package a file uses. Copyright (c) 2026 Abubakkar Khan,
-> MIT licensed.
+> gzip cost of every package a file uses.
+>
+> Copyright (c) 2026 Areeb Khan, Abu Bakar, Abdul Wase, and Umar Aftaab.
+> All rights reserved. Proprietary software — see [LICENSE](LICENSE).
 
 ## API
 

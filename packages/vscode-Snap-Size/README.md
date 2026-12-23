@@ -27,3 +27,11 @@
 ## Configuration
 
 All settings are under `snapsize.*` in VS Code Settings (`smallPackageSize`, `mediumPackageSize`, `bundleSizeDecoration`, `bundleSizeColoring`, `timeout`, `debug`).
+
+## License
+
+Copyright (c) 2026 Areeb Khan, Abu Bakar, Abdul Wase, and Umar Aftaab. All rights reserved.
+
+SnapSize is proprietary software. No use, copying, modification, distribution,
+sublicensing, or sale is permitted without prior written permission from the
+copyright owners. See [LICENSE](LICENSE) for full terms.

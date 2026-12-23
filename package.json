@@ -1,5 +1,6 @@
 {
   "name": "snapsize-monorepo",
+  "license": "UNLICENSED",
   "private": true,
   "scripts": {
     "prepare": "husky install",
