@@ -1,5 +1,10 @@
-.vscode/**
+﻿.vscode/**
 .vscode-test/**
 .vscode-test-web/**
 test/**
+src/**
+webpack.*.js
+*.vsix
+dist/*.map
+dist/tests.*
 .gitignore
